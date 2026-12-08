@@ -99,6 +99,7 @@ export { ServerSearchUi } from "server-search.slint";
 export { Numbers } from "numbers.slint";
 export { TextLinks } from "text-links.slint";
 import { LocalMailUi } from "local-mail.slint";
+import { AvatarStyle } from "components/avatar.slint";
 import { EmailReader } from "models.slint";
 import { KeyboardKeys } from "components/kbd.slint";
 import { Shortcuts } from "shortcuts.slint";
@@ -1255,6 +1256,7 @@ export component AppWindow inherits Window {
     callback app_language_changed(string, string);
     callback save_time_format(string);
     callback save_sidebar_icon_style(bool);
+    callback save_avatar_style(bool);
     callback save_notification_settings(bool, bool, string);
     callback save_unread_badge(bool);
     callback save_sync_interval(int);
@@ -1650,6 +1652,7 @@ export component AppWindow inherits Window {
     in property <string> time_format_sample: "13:30";
     // Every sidebar follows Settings' "Monochrome sidebar icons".
     in-out property <bool> monochrome_sidebar_icons <=> SidebarStyle.monochrome-icons;
+    in-out property <bool> monochrome_avatars <=> AvatarStyle.monochrome;
     in-out property <bool> notifications_enabled: true;
     in-out property <bool> notification_sound_enabled: true;
     in-out property <bool> unread_badge_enabled: true;
@@ -2790,6 +2793,7 @@ export component AppWindow inherits Window {
             time_format <=> root.time_format;
             time_format_sample: root.time_format_sample;
             monochrome_sidebar_icons <=> root.monochrome_sidebar_icons;
+            monochrome_avatars <=> root.monochrome_avatars;
             notifications_enabled <=> root.notifications_enabled;
             notification_sound_enabled <=> root.notification_sound_enabled;
             unread_badge_enabled <=> root.unread_badge_enabled;
@@ -2914,6 +2918,7 @@ export component AppWindow inherits Window {
             save_language(language) => { root.save_language(language); }
             save_time_format(format) => { root.save_time_format(format); }
             save_sidebar_icon_style(monochrome) => { root.save_sidebar_icon_style(monochrome); }
+            save_avatar_style(monochrome) => { root.save_avatar_style(monochrome); }
             save_notification_settings(enabled, sound-enabled, scope) => {
                 root.save_notification_settings(enabled, sound-enabled, scope);
             }

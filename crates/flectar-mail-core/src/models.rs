@@ -3572,6 +3572,10 @@ pub struct Settings {
     /// the default semantic palette.
     #[serde(default)]
     pub monochrome_sidebar_icons: bool,
+    /// Draw avatars without a photo in one neutral color instead of a
+    /// color picked from the address.
+    #[serde(default)]
+    pub monochrome_avatars: bool,
     #[serde(default)]
     pub app_icon: AppIcon,
     /// UI language: "system" follows the OS locale, otherwise a code like "en".
@@ -4084,6 +4088,7 @@ impl Default for Settings {
             workspace_list_pane_width: default_workspace_list_pane_width(),
             window_frame: default_window_frame(),
             monochrome_sidebar_icons: false,
+            monochrome_avatars: false,
             app_icon: AppIcon::default(),
             language: "system".into(),
             time_format: TimeFormat::default(),

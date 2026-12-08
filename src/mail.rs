@@ -2325,6 +2325,11 @@ impl CoreMailSource {
             .await
     }
 
+    pub async fn set_monochrome_avatars(&self, enabled: bool) -> Result<(), String> {
+        self.update_settings(move |settings| settings.monochrome_avatars = enabled)
+            .await
+    }
+
     pub async fn set_show_avatars(&self, enabled: bool) -> Result<(), String> {
         self.update_settings(move |settings| settings.show_avatars = enabled)
             .await

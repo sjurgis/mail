@@ -891,6 +891,28 @@ pub(super) fn register_settings_preference_callbacks(
         }
     });
 
+    let app_weak = app.as_weak();
+    let state_for_avatar_style = Rc::clone(state);
+    let runtime_for_avatar_style = runtime.clone();
+    app.on_save_avatar_style(move |monochrome| {
+        let Some(app) = app_weak.upgrade() else {
+            return;
+        };
+        let Some(core) = state_for_avatar_style.borrow().core.clone() else {
+            app.set_sync_status(UiMessage::plain(
+                "Avatar preference updated for this session.",
+            ));
+            return;
+        };
+        match runtime_for_avatar_style.block_on(core.set_monochrome_avatars(monochrome)) {
+            Ok(()) => app.set_sync_status(UiMessage::plain("Avatar preference saved.")),
+            Err(error) => app.set_sync_status(UiMessage::detail(
+                "Could not save avatar preference: {}",
+                error,
+            )),
+        }
+    });
+
     // Density and preview lines shape the same rows, so they save together.
     let app_weak = app.as_weak();
     let state_for_rows = Rc::clone(state);

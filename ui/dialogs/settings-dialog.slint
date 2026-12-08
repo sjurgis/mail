@@ -489,6 +489,7 @@ export component SettingsDialog inherits Rectangle {
     in-out property <string> time_format: "automatic";
     in property <string> time_format_sample: "13:30";
     in-out property <bool> monochrome_sidebar_icons: false;
+    in-out property <bool> monochrome_avatars: false;
     in-out property <bool> notifications_enabled: true;
     in-out property <bool> notification_sound_enabled: true;
     in-out property <bool> unread_badge_enabled: true;
@@ -655,6 +656,7 @@ export component SettingsDialog inherits Rectangle {
     callback save_language(string);
     callback save_time_format(string);
     callback save_sidebar_icon_style(bool);
+    callback save_avatar_style(bool);
     callback save_notification_settings(bool, bool, string);
     callback save_unread_badge(bool);
     callback save_sync_interval(int);
@@ -1653,6 +1655,19 @@ export component SettingsDialog inherits Rectangle {
                                         toggled(checked) => {
                                             root.show_avatars = !checked;
                                             root.save_avatar_visibility(root.show_avatars);
+                                        }
+                                    }
+                                    if root.show_avatars : Rectangle { height: 1px; background: root.border-subtle; }
+                                    if root.show_avatars : SettingsSwitchRow {
+                                        compact: root.compact;
+                                        title: @tr("Monochrome avatars");
+                                        description: @tr("Show initials on one neutral color instead of a color for each sender.");
+                                        checked: root.monochrome_avatars;
+                                        title-color: root.body-text;
+                                        description-color: root.faint-text;
+                                        toggled(checked) => {
+                                            root.monochrome_avatars = checked;
+                                            root.save_avatar_style(checked);
                                         }
                                     }
                                     Rectangle { height: 1px; background: root.border-subtle; }

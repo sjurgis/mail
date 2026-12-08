@@ -356,6 +356,12 @@ fn restore_preferences(
     {
         settings.monochrome_sidebar_icons = enabled;
     }
+    if let Some(enabled) = preferences
+        .get("monochromeAvatars")
+        .and_then(|value| value.as_bool())
+    {
+        settings.monochrome_avatars = enabled;
+    }
     if let Some(icon) = preferences
         .get("appIcon")
         .and_then(|value| value.as_str())
@@ -753,6 +759,7 @@ pub(super) fn restore_account_backup(
         .into(),
     );
     app.set_monochrome_sidebar_icons(settings.monochrome_sidebar_icons);
+    app.set_monochrome_avatars(settings.monochrome_avatars);
     crate::app_icon::apply(app, settings.app_icon);
     app.global::<MessageColors>()
         .set_preference(settings.message_appearance.as_str().into());
@@ -1443,6 +1450,7 @@ pub(super) fn register_data_management_callbacks(
                     "workspaceLayout": settings.workspace_layout,
                     "workspaceListPaneWidth": settings.workspace_list_pane_width,
                     "monochromeSidebarIcons": settings.monochrome_sidebar_icons,
+                    "monochromeAvatars": settings.monochrome_avatars,
                     "appIcon": settings.app_icon,
                     "language": settings.language,
                     "timeFormat": settings.time_format,
@@ -1773,6 +1781,7 @@ pub(super) fn register_data_management_callbacks(
                     );
                     crate::mail_rules::apply_cleanup(&app, 0, 0);
                     app.set_monochrome_sidebar_icons(false);
+                    app.set_monochrome_avatars(false);
                     crate::app_icon::apply(&app, Default::default());
                     app.set_show_avatars(true);
                     crate::apply_list_rows(&app, &Default::default());

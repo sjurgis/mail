@@ -1,5 +1,11 @@
 import { TypeScale } from "../typography.slint";
 
+// How avatars without a photo look everywhere. Monochrome, they take the
+// neutral avatar fill instead of a color from the address.
+export global AvatarStyle {
+    in-out property <bool> monochrome: false;
+}
+
 // A single avatar primitive for people, accounts, and sender brands. The
 // caller owns the image data; this component owns circular clipping, fallback
 // initials, sizing, and consistent image sampling across the application.
@@ -37,8 +43,9 @@ export component Avatar inherits Rectangle {
     // Downloaded rasters carry their own antialiased circular alpha mask.
     // Keeping the source surface transparent prevents opaque square corners
     // from showing through on software-rendered views.
+    private property <bool> toned: root.color-tone >= 0 && !AvatarStyle.monochrome;
     background: root.has-source ? transparent
-        : root.color-tone >= 0 ? root.tone-background
+        : root.toned ? root.tone-background
         : root.background-color;
     clip: true;
 
@@ -64,7 +71,7 @@ export component Avatar inherits Rectangle {
             width: parent.width;
             height: parent.height;
             text: root.fallback;
-            color: root.color-tone >= 0 ? root.tone-foreground : root.foreground-color;
+            color: root.toned ? root.tone-foreground : root.foreground-color;
             font-size: root.initials-size * min(1, (root.size - 1px) / max(1px, initials-measure.preferred-width));
             font-weight: 700;
             horizontal-alignment: center;
