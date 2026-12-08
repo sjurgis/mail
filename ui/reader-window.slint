@@ -14,6 +14,8 @@ import { UnsubscribeDialog } from "dialogs/unsubscribe-dialog.slint";
 import { WhenDialog, WhenUi } from "dialogs/when-dialog.slint";
 import { BlockSender } from "block-sender.slint";
 import { Unsubscribe } from "unsubscribe.slint";
+import { KeyboardKeys } from "components/kbd.slint";
+import { Shortcuts } from "shortcuts.slint";
 
 // A conversation in a window of its own on the desktop (#254). The window
 // has its own reader globals, so it keeps showing its conversation while the
@@ -42,6 +44,27 @@ export component ReaderWindow inherits Window {
     callback load-remote-images-for-message();
     // The reader's close button or Escape.
     callback request-close();
+    callback minimize-requested();
+
+    // Its own menu bar, so Command-W closes this window, not the main one.
+    if KeyboardKeys.apple : MenuBar {
+        Menu {
+            title: @tr("Menu bar" => "File");
+            MenuItem {
+                title: @tr("Close Window");
+                shortcut: Shortcuts.close;
+                activated => { root.request-close(); }
+            }
+        }
+        Menu {
+            title: @tr("Menu bar" => "Window");
+            MenuItem {
+                title: @tr("Minimize");
+                shortcut: Shortcuts.minimize;
+                activated => { root.minimize-requested(); }
+            }
+        }
+    }
 
     title: ReaderUi.selected_subject != "" ? ReaderUi.selected_subject : @tr("(No subject)");
     icon: AppIcon.window-image(AppIcon.variant);

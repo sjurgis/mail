@@ -1097,6 +1097,7 @@ export component ComposerWindow inherits Window {
     // The window's close button asks the composer, which protects a
     // message with content behind its discard confirmation.
     callback request-close();
+    callback minimize-requested();
     // Minimized: the composer keeps no pixels until it is shown again.
     in-out property <bool> render-suspended: false;
 
@@ -1122,6 +1123,26 @@ export component ComposerWindow inherits Window {
         Palette.color-scheme = root.theme == "dark" ? ColorScheme.dark
             : root.theme == "light" ? ColorScheme.light
             : ColorScheme.unknown;
+    }
+
+    // Its own menu bar, so Command-W closes this message, not the main window.
+    if KeyboardKeys.apple : MenuBar {
+        Menu {
+            title: @tr("Menu bar" => "File");
+            MenuItem {
+                title: @tr("Close Message");
+                shortcut: Shortcuts.close;
+                activated => { composer.back-requested(); }
+            }
+        }
+        Menu {
+            title: @tr("Menu bar" => "Window");
+            MenuItem {
+                title: @tr("Minimize");
+                shortcut: Shortcuts.minimize;
+                activated => { root.minimize-requested(); }
+            }
+        }
     }
 
     composer := BoundComposer {
@@ -2155,6 +2176,20 @@ export component AppWindow inherits Window {
     // Other platforms keep their in-window menus and key bindings.
     private property <bool> menu-mail-ready: root.active_view == "mail" && !ComposerUi.modal;
     private property <bool> menu-message-ready: root.menu-mail-ready && root.startup_ready && root.has_selected;
+    private property <bool> menu-closes-tab: TabsUi.enabled && TabsUi.rows.length > 1
+        && !root.dialog-open && !root.calendar-editor-shown;
+    // Command-W: the message being written closes as its own close button
+    // closes it, asking first when it would lose something; then the tab;
+    // then the window, which goes on as closing it always does.
+    function menu-close() {
+        if ComposerUi.modal {
+            root.compose-back-request += 1;
+        } else if root.menu-closes-tab {
+            TabsUi.command("close");
+        } else {
+            WindowChrome.close();
+        }
+    }
     if KeyboardKeys.apple : MenuBar {
         Menu {
             title: @tr("Flectar Mail");
@@ -2184,6 +2219,14 @@ export component AppWindow inherits Window {
                 title: @tr("Print…");
                 enabled: root.menu-message-ready && root.print_supported;
                 activated => { root.print_message(); }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: ComposerUi.modal ? @tr("Close Message")
+                    : root.menu-closes-tab ? @tr("Close Tab")
+                    : @tr("Close Window");
+                shortcut: Shortcuts.close;
+                activated => { root.menu-close(); }
             }
         }
         Menu {

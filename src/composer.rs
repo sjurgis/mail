@@ -619,6 +619,12 @@ fn new_window(app: &AppWindow) -> Option<Host> {
         }
         slint::CloseRequestResponse::KeepWindowShown
     });
+    let weak = window.as_weak();
+    window.on_minimize_requested(move || {
+        if let Some(window) = weak.upgrade() {
+            window.window().set_minimized(true);
+        }
+    });
     Some(Host::Window(window))
 }
 

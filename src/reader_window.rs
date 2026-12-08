@@ -742,6 +742,12 @@ fn connect(windows: &Rc<Windows>, app: &AppWindow, reader: &Rc<WindowReader>) {
     });
     window.on_load_remote_images_for_message(move || load_remote_images(id));
     window.on_request_close(move || close(id));
+    let weak = window.as_weak();
+    window.on_minimize_requested(move || {
+        if let Some(window) = weak.upgrade() {
+            window.window().set_minimized(true);
+        }
+    });
     window.window().on_close_requested(move || {
         close(id);
         slint::CloseRequestResponse::HideWindow

@@ -17,6 +17,9 @@ export global Shortcuts {
     out property <keys> reply-all: @keys(Control + Shift + R);
     out property <keys> forward: @keys(Control + Shift + F);
     out property <keys> minimize: @keys(Control + M);
+    // Command-W on a Mac closes what is in front: the message being written,
+    // then the tab, then the window.
+    out property <keys> close: @keys(Control + W);
     out property <keys> search: @keys(Control + K);
     out property <keys> search-alternate: @keys(Slash);
     out property <keys> archive: @keys(A);
