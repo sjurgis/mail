@@ -304,16 +304,29 @@ pub(super) fn register_renderer_input_callbacks(
             "plain-text" => crate::plain_text_view::switch_shown(&host),
             "zoom-set" | "zoom-in" | "zoom-out" | "zoom-reset" | "fit" => {
                 let old = r.borrow().zoom;
-                let zoom = match command {
-                    "zoom-set" => requested_zoom,
-                    "zoom-in" => old * 1.2,
-                    "zoom-out" => old / 1.2,
-                    "fit" => old / reader.get_width_ratio().max(1.0),
-                    _ => 1.0,
+                // Zoom In, Zoom Out and Actual Size choose the text size for
+                // every message; a pinch (zoom-set) only zooms this one.
+                let chosen = matches!(command, "zoom-in" | "zoom-out" | "zoom-reset");
+                let zoom = if chosen {
+                    let before = crate::message_zoom::get();
+                    let after = crate::message_zoom::change(match command {
+                        "zoom-in" => before * 1.2,
+                        "zoom-out" => before / 1.2,
+                        _ => 1.0,
+                    });
+                    // A fitted message keeps its fit under the new size.
+                    let fit = if r.borrow().auto_fit { old / before.max(0.01) } else { 1.0 };
+                    fit * after
+                } else {
+                    match command {
+                        "zoom-set" => requested_zoom,
+                        _ => old / reader.get_width_ratio().max(1.0),
+                    }
                 }
                 .clamp(0.5, 3.0);
-                r.borrow_mut().set_auto_fit(command == "fit");
-                reader.set_auto_fit(command == "fit");
+                let auto_fit = chosen || command == "fit";
+                r.borrow_mut().set_auto_fit(auto_fit);
+                reader.set_auto_fit(auto_fit);
                 r.borrow_mut().set_zoom(zoom);
                 reader.set_zoom(zoom);
                 reader.set_zoom_revision(reader.get_zoom_revision().wrapping_add(1));

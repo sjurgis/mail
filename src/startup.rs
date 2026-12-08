@@ -1054,6 +1054,7 @@ pub(crate) fn apply_settings(app: &AppWindow, settings: &Settings) {
     );
     app.set_monochrome_sidebar_icons(settings.monochrome_sidebar_icons);
     app.set_monochrome_avatars(settings.monochrome_avatars);
+    crate::message_zoom::load(settings.message_zoom_percent);
     app.set_workspace_stacked_list_fraction(
         flectar_mail_core::models::normalized_stacked_list_permille(settings.stacked_list_permille)
             as f32

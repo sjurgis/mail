@@ -2325,6 +2325,12 @@ impl CoreMailSource {
             .await
     }
 
+    pub async fn set_message_zoom_percent(&self, percent: u32) -> Result<(), String> {
+        let percent = percent.clamp(50, 300);
+        self.update_settings(move |settings| settings.message_zoom_percent = percent)
+            .await
+    }
+
     pub async fn set_stacked_list_permille(&self, permille: u32) -> Result<(), String> {
         let permille = flectar_mail_core::models::normalized_stacked_list_permille(permille);
         self.update_settings(move |settings| settings.stacked_list_permille = permille)

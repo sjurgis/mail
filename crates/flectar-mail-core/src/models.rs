@@ -3583,6 +3583,10 @@ pub struct Settings {
     /// it, in thousandths.
     #[serde(default = "default_stacked_list_permille")]
     pub stacked_list_permille: u32,
+    /// The text size for every message, chosen with Zoom In and Zoom Out,
+    /// in percent of the message's own.
+    #[serde(default = "default_message_zoom_percent")]
+    pub message_zoom_percent: u32,
     #[serde(default)]
     pub app_icon: AppIcon,
     /// UI language: "system" follows the OS locale, otherwise a code like "en".
@@ -3990,6 +3994,10 @@ fn default_embedding_backend() -> String {
 fn default_embedding_model() -> String {
     crate::embed::DEFAULT_MODEL.into()
 }
+fn default_message_zoom_percent() -> u32 {
+    100
+}
+
 fn default_stacked_list_permille() -> u32 {
     400
 }
@@ -4106,6 +4114,7 @@ impl Default for Settings {
             monochrome_sidebar_icons: false,
             monochrome_avatars: false,
             stacked_list_permille: default_stacked_list_permille(),
+            message_zoom_percent: default_message_zoom_percent(),
             app_icon: AppIcon::default(),
             language: "system".into(),
             time_format: TimeFormat::default(),
@@ -4706,7 +4715,11 @@ mod tests {
         // Rows stay as they were before the list could be made denser.
         assert_eq!(s.list_density, ListDensity::Comfortable);
         assert_eq!(s.preview_lines, 1);
-        for density in [ListDensity::Comfortable, ListDensity::Compact, ListDensity::UltraCompact] {
+        for density in [
+            ListDensity::Comfortable,
+            ListDensity::Compact,
+            ListDensity::UltraCompact,
+        ] {
             assert_eq!(ListDensity::parse(density.as_str()), Some(density));
         }
         assert_eq!(ListDensity::parse("cozy"), None);

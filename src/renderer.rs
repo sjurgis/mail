@@ -1004,7 +1004,10 @@ impl GpuEmailRenderer {
         // stylesheet above. Keep this lower bound only for genuinely authored
         // fixed-width designs, so those layouts cannot make the body illegible.
         // Any residual overflow from a fixed design remains reachable.
-        self.zoom = ((width.max(1) as f32) / natural.max(1.0)).clamp(MIN_EMAIL_ZOOM, 1.0);
+        // The fitted scale, times the text size chosen for every message.
+        self.zoom = (((width.max(1) as f32) / natural.max(1.0)).clamp(MIN_EMAIL_ZOOM, 1.0)
+            * crate::message_zoom::get())
+        .clamp(crate::message_zoom::MIN, crate::message_zoom::MAX);
         self.fit_viewport = Some((width, height));
         self.last_size = None;
         self.dirty = true;

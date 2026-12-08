@@ -891,6 +891,21 @@ pub(super) fn register_settings_preference_callbacks(
         }
     });
 
+    let state_for_zoom = Rc::clone(state);
+    let runtime_for_zoom = runtime.clone();
+    crate::message_zoom::set_saver(move |percent| {
+        let Ok(state) = state_for_zoom.try_borrow() else {
+            return;
+        };
+        let Some(core) = state.core.clone() else {
+            return;
+        };
+        drop(state);
+        if let Err(error) = runtime_for_zoom.block_on(core.set_message_zoom_percent(percent)) {
+            tracing::warn!("could not save the message text size: {error}");
+        }
+    });
+
     let state_for_stacked = Rc::clone(state);
     let runtime_for_stacked = runtime.clone();
     app.on_save_stacked_list_fraction(move |fraction| {
