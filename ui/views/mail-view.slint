@@ -53,6 +53,7 @@ export component MailView inherits FocusScope {
     in property <string> search_filter: "All mail";
     in property <bool> mail_oldest_first: false;
     in property <bool> mail_compact_rows: false;
+    in property <bool> mail_ultra_compact_rows: false;
     in property <int> mail_preview_lines: 1;
     in property <bool> sync_in_progress: false;
     // An account's checks fail, as its sidebar heading shows.
@@ -429,7 +430,9 @@ export component MailView inherits FocusScope {
                     search_filter: root.search_filter;
                     oldest_first: root.mail_oldest_first;
                     compact-rows: root.mail_compact_rows;
-                    preview-lines: root.mail_preview_lines;
+                    ultra-compact: root.mail_ultra_compact_rows;
+                    dense: root.mail_ultra_compact_rows;
+                    preview-lines: root.mail_ultra_compact_rows ? 0 : root.mail_preview_lines;
                     sync_in_progress: root.sync_in_progress;
                     account-problem: root.account_problem;
                     can_load_more: root.can_load_more;
@@ -669,7 +672,8 @@ export component MailView inherits FocusScope {
                 search_filter: root.search_filter;
                 oldest_first: root.mail_oldest_first;
                 compact-rows: root.mail_compact_rows;
-                preview-lines: root.mail_preview_lines;
+                ultra-compact: root.mail_ultra_compact_rows && !root.compact;
+                preview-lines: root.mail_ultra_compact_rows && !root.compact ? 0 : root.mail_preview_lines;
                 sync_in_progress: root.sync_in_progress;
                 account-problem: root.account_problem;
                 can_load_more: root.can_load_more;

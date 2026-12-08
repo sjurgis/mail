@@ -3383,6 +3383,8 @@ pub enum ListDensity {
     #[default]
     Comfortable,
     Compact,
+    /// One line per message, without a preview.
+    UltraCompact,
 }
 
 impl ListDensity {
@@ -3390,11 +3392,12 @@ impl ListDensity {
         match self {
             Self::Comfortable => "comfortable",
             Self::Compact => "compact",
+            Self::UltraCompact => "ultra-compact",
         }
     }
 
     pub fn parse(value: &str) -> Option<Self> {
-        [Self::Comfortable, Self::Compact]
+        [Self::Comfortable, Self::Compact, Self::UltraCompact]
             .into_iter()
             .find(|choice| choice.as_str() == value)
     }
@@ -4703,7 +4706,7 @@ mod tests {
         // Rows stay as they were before the list could be made denser.
         assert_eq!(s.list_density, ListDensity::Comfortable);
         assert_eq!(s.preview_lines, 1);
-        for density in [ListDensity::Comfortable, ListDensity::Compact] {
+        for density in [ListDensity::Comfortable, ListDensity::Compact, ListDensity::UltraCompact] {
             assert_eq!(ListDensity::parse(density.as_str()), Some(density));
         }
         assert_eq!(ListDensity::parse("cozy"), None);

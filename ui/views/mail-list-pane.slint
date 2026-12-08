@@ -467,6 +467,10 @@ export component MailListPane inherits FocusScope {
     // Tighter rows, and how many lines of each message's text they show:
     // none puts the chips beside the subject, more wraps the text.
     in property <bool> compact-rows: false;
+    // One short line per message: sender and subject side by side, no
+    // preview, the attachment's name where it fits.
+    in property <bool> ultra-compact: false;
+    private property <length> dense-line: root.ultra-compact ? 32px : 44px;
     in property <int> preview-lines: 1;
     in property <bool> loading: false;
     in property <[EmailRow]> emails: [];
@@ -548,9 +552,9 @@ export component MailListPane inherits FocusScope {
     private property <length> preview-height: max(0, root.preview-lines) * root.detail-line;
     // Without a preview, the chips and account share the subject's line.
     private property <bool> inline-detail: !root.dense && root.preview-lines <= 0;
-    private property <length> avatar-size: root.dense ? 28px : root.compact-rows ? 32px : 38px;
-    private property <length> avatar-top: root.dense ? 8px : root.row-top + 4px;
-    private property <length> message-row-height: root.dense ? 44px
+    private property <length> avatar-size: root.dense ? (root.ultra-compact ? 22px : 28px) : root.compact-rows ? 32px : 38px;
+    private property <length> avatar-top: root.dense ? (root.dense-line - root.avatar-size) / 2 : root.row-top + 4px;
+    private property <length> message-row-height: root.dense ? root.dense-line
         : root.row-top + root.sender-line + root.line-gap + root.subject-line
             + (root.inline-detail ? 0px : root.line-gap + root.preview-height) + root.row-bottom;
     private property <length> group-row-height: root.compact ? 44px : 40px;
@@ -1381,7 +1385,11 @@ export component MailListPane inherits FocusScope {
                                                     : mail-data.message_count > 1 ? thread-count.x : sender-time.x;
                                                 property <length> dense-account-x: self.line-one-end - 54px;
                                                 property <length> dense-subject-x: min(190px, sender-time.x);
-                                                property <length> dense-subject-width: min(260px, max(0px, self.dense-account-x - self.dense-subject-x - 2px));
+                                                // Without a preview the subject takes the line, leaving
+                                                // room for the attachment's name.
+                                                property <length> dense-subject-width: min(root.ultra-compact ? 100000px : 260px,
+                                                    max(0px, self.dense-account-x - self.dense-subject-x - 2px
+                                                        - (root.ultra-compact && mail-data.attachment_total > 0 ? min(180px, self.width * 0.3) : 0px)));
                                                 property <length> dense-detail-x: self.dense-subject-x + self.dense-subject-width + 12px;
                                                 // Beside the subject, the chips take at most this much.
                                                 property <length> inline-detail-width: max(0px, self.width * 0.45);
@@ -1402,7 +1410,7 @@ export component MailListPane inherits FocusScope {
                                                     // Room for when snoozed mail comes back or a
                                                     // scheduled draft goes out: "Nov 13 at 8:00 AM".
                                                     width: min(112px, self.preferred-width);
-                                                    height: root.dense ? 44px : root.sender-line;
+                                                    height: root.dense ? root.dense-line : root.sender-line;
                                                     text: mail-data.time;
                                                     color: root.muted-text;
                                                     font-size: TypeScale.caption;
@@ -1419,7 +1427,7 @@ export component MailListPane inherits FocusScope {
                                                         : sender-time.x - self.width - 8px;
                                                     y: 0px;
                                                     width: self.shown == 0 ? 0px : self.shown * 14px + (self.shown - 1) * 4px;
-                                                    height: root.dense ? 44px : root.sender-line;
+                                                    height: root.dense ? root.dense-line : root.sender-line;
                                                     spacing: 4px;
                                                     cross-axis-alignment: center;
 
@@ -1458,7 +1466,7 @@ export component MailListPane inherits FocusScope {
                                                 thread-count := Rectangle {
                                                     visible: mail-data.message_count > 1 && !message-content.show-actions;
                                                     x: sender-time.x - self.width - 8px;
-                                                    y: root.dense ? 10px : 2px + (root.sender-line - 22px) / 2;
+                                                    y: root.dense ? (root.dense-line - 22px) / 2 : 2px + (root.sender-line - 22px) / 2;
                                                     width: mail-data.message_count >= 100 ? 48px : mail-data.message_count >= 10 ? 42px : 36px;
                                                     height: 22px;
                                                     border-radius: LayoutMetrics.corner-base * 1.1;
@@ -1499,7 +1507,7 @@ export component MailListPane inherits FocusScope {
                                                         : mail-data.has_attachments || mail-data.has_replied || mail-data.high_importance
                                                             ? max(0px, sender-indicators.x - 8px)
                                                             : max(0px, sender-time.x - 22px);
-                                                    height: root.dense ? 44px : root.sender-line;
+                                                    height: root.dense ? root.dense-line : root.sender-line;
                                                     text: mail-data.sender;
                                                     color: root.heading;
                                                     font-size: root.dense ? TypeScale.body : TypeScale.body-large;
@@ -1514,7 +1522,7 @@ export component MailListPane inherits FocusScope {
                                                         : root.inline-detail
                                                             ? max(0px, parent.width - detail-row.preferred-width - (detail-row.preferred-width > 0px ? 8px : 0px))
                                                         : parent.width;
-                                                    height: root.dense ? 44px : root.subject-line;
+                                                    height: root.dense ? root.dense-line : root.subject-line;
                                                     text: mail-data.subject == "" ? @tr("(No subject)") : mail-data.subject;
                                                     color: root.body-text;
                                                     font-size: TypeScale.body;
@@ -1581,7 +1589,7 @@ export component MailListPane inherits FocusScope {
                                                     width: root.dense ? max(0px, message-content.dense-account-x - message-content.dense-detail-x - 12px)
                                                         : root.inline-detail ? message-content.inline-detail-width
                                                         : max(0px, parent.width - 98px);
-                                                    height: root.dense ? 44px : root.inline-detail ? root.subject-line : root.preview-height;
+                                                    height: root.dense ? root.dense-line : root.inline-detail ? root.subject-line : root.preview-height;
                                                     clip: true;
 
                                                     // Each item carries its own gap, so labels past the
@@ -1730,7 +1738,7 @@ export component MailListPane inherits FocusScope {
                                                             max-width: root.preview-lines > 0 ? 100000px : 0px;
                                                             visible: root.preview-lines > 0 && self.width >= 4 * self.font-size;
                                                             horizontal-stretch: 1;
-                                                            height: root.dense ? 44px : root.preview-height;
+                                                            height: root.dense ? root.dense-line : root.preview-height;
                                                             text: root.preview-lines > 0 ? mail-data.preview : "";
                                                             color: root.faint-text;
                                                             font-size: TypeScale.secondary;
@@ -1747,7 +1755,7 @@ export component MailListPane inherits FocusScope {
                                                     x: parent.width - self.width + (LayoutMetrics.small-control-height - LayoutMetrics.small-icon-size) / 2;
                                                     y: 0px;
                                                     width: 24px + hover-actions.preferred-width;
-                                                    height: root.dense ? 44px : root.sender-line;
+                                                    height: root.dense ? root.dense-line : root.sender-line;
 
                                                     Rectangle {
                                                         width: 24px;

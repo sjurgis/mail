@@ -1532,6 +1532,7 @@ export component AppWindow inherits Window {
     // Tighter mail list rows, and how many lines of each message's text
     // they show (0 to 3).
     in-out property <bool> mail_compact_rows: false;
+    in-out property <bool> mail_ultra_compact_rows: false;
     in-out property <int> mail_preview_lines: 1;
     // Files dragged over the window would start a new message with them.
     in property <bool> drop_starts_message: false;
@@ -2472,6 +2473,7 @@ export component AppWindow inherits Window {
             search_filter: root.search_filter;
             mail_oldest_first: root.mail_oldest_first;
             mail_compact_rows: root.mail_compact_rows;
+            mail_ultra_compact_rows: root.mail_ultra_compact_rows;
             mail_preview_lines: root.mail_preview_lines;
             sync_in_progress: root.sync_in_progress;
             account_problem: root.account_problem;
@@ -2841,6 +2843,7 @@ export component AppWindow inherits Window {
             theme_mode <=> root.theme_mode;
             show_avatars <=> root.show_avatars;
             compact_rows <=> root.mail_compact_rows;
+            ultra_compact_rows <=> root.mail_ultra_compact_rows;
             preview_lines <=> root.mail_preview_lines;
             show_tabs <=> root.show_tabs;
             spelling_available: root.spelling_available;

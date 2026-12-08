@@ -1182,9 +1182,12 @@ fn perform_mail_drop(
 /// Shows the mail list's rows as dense as `settings` keep them, with as many
 /// lines of each message's text.
 pub(crate) fn apply_list_rows(app: &AppWindow, settings: &Settings) {
-    app.set_mail_compact_rows(
-        settings.list_density == flectar_mail_core::models::ListDensity::Compact,
-    );
+    use flectar_mail_core::models::ListDensity;
+    app.set_mail_compact_rows(matches!(
+        settings.list_density,
+        ListDensity::Compact | ListDensity::UltraCompact
+    ));
+    app.set_mail_ultra_compact_rows(settings.list_density == ListDensity::UltraCompact);
     app.set_mail_preview_lines(i32::from(
         settings
             .preview_lines

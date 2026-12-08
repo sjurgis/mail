@@ -514,6 +514,7 @@ export component SettingsDialog inherits Rectangle {
     // Tighter mail list rows, and how many lines of each message's text
     // they show (0 to 3).
     in-out property <bool> compact_rows: false;
+    in-out property <bool> ultra_compact_rows: false;
     in-out property <int> preview_lines: 1;
     in-out property <bool> collect_outgoing_contacts: true;
     in-out property <bool> collect_incoming_contacts: false;
@@ -802,6 +803,7 @@ export component SettingsDialog inherits Rectangle {
     private property <[string]> density-options: [
         @tr("list density" => "Comfortable"),
         @tr("list density" => "Compact"),
+        @tr("list density" => "Ultra compact"),
     ];
     private property <[string]> preview-line-options: [
         @tr("message preview" => "None"),
@@ -1676,11 +1678,12 @@ export component SettingsDialog inherits Rectangle {
                                         title: @tr("Message list density");
                                         description: @tr("Compact rows fit more messages on the screen.");
                                         choices: root.density-options;
-                                        selected-index: root.compact_rows ? 1 : 0;
+                                        selected-index: root.ultra_compact_rows ? 2 : root.compact_rows ? 1 : 0;
                                         title-color: root.body-text;
                                         description-color: root.faint-text;
                                         selected(index, value) => {
-                                            root.compact_rows = index == 1;
+                                            root.compact_rows = index >= 1;
+                                            root.ultra_compact_rows = index == 2;
                                             root.save_list_rows();
                                         }
                                     }

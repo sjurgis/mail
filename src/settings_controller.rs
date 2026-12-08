@@ -933,7 +933,9 @@ pub(super) fn register_settings_preference_callbacks(
         let Some(app) = app_weak.upgrade() else {
             return;
         };
-        let density = if app.get_mail_compact_rows() {
+        let density = if app.get_mail_ultra_compact_rows() {
+            flectar_mail_core::models::ListDensity::UltraCompact
+        } else if app.get_mail_compact_rows() {
             flectar_mail_core::models::ListDensity::Compact
         } else {
             flectar_mail_core::models::ListDensity::Comfortable
