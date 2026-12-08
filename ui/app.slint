@@ -99,6 +99,9 @@ export { ServerSearchUi } from "server-search.slint";
 export { Numbers } from "numbers.slint";
 export { TextLinks } from "text-links.slint";
 import { LocalMailUi } from "local-mail.slint";
+import { EmailReader } from "models.slint";
+import { KeyboardKeys } from "components/kbd.slint";
+import { Shortcuts } from "shortcuts.slint";
 import { JoinDeviceDialog, SyncUi } from "device-sync.slint";
 export { AccountImport, ImportAccountRow, ImportFailureRow, ImportFindingRow, ImportMailRow, ImportProfileRow } from "dialogs/import-dialog.slint";
 export { AutoReplies } from "auto-replies.slint";
@@ -2140,6 +2143,127 @@ export component AppWindow inherits Window {
         TabsUi.compact = root.compact-layout;
         if !root.compact-layout || !root.tabs-on {
             TabsUi.overview-open = false;
+        }
+    }
+
+    // The Mac menu bar, with the app's main commands and their keys. Menus
+    // take their keys before the window sees them, so commands that also
+    // mean something while typing are on only when nothing is being written.
+    // Other platforms keep their in-window menus and key bindings.
+    private property <bool> menu-mail-ready: root.active_view == "mail" && !ComposerUi.modal;
+    private property <bool> menu-message-ready: root.menu-mail-ready && root.startup_ready && root.has_selected;
+    if KeyboardKeys.apple : MenuBar {
+        Menu {
+            title: @tr("Flectar Mail");
+            MenuItem {
+                title: @tr("Settings…");
+                role: MenuItemRole.preferences;
+                enabled: !ComposerUi.modal;
+                activated => { root.open-settings(); }
+            }
+        }
+        Menu {
+            title: @tr("Menu bar" => "File");
+            MenuItem {
+                title: @tr("New Message");
+                shortcut: Shortcuts.compose;
+                enabled: LocalMailUi.can-send && !ComposerUi.modal;
+                activated => { root.open_compose(""); }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: @tr("Check for New Mail");
+                shortcut: Shortcuts.check-all-mail-alternate;
+                enabled: !ComposerUi.modal;
+                activated => { root.sync_mail(); }
+            }
+            MenuItem {
+                title: @tr("Print…");
+                enabled: root.menu-message-ready && root.print_supported;
+                activated => { root.print_message(); }
+            }
+        }
+        Menu {
+            title: @tr("Menu bar" => "View");
+            MenuItem {
+                title: @tr("Zoom In");
+                shortcut: Shortcuts.zoom-in-alternate;
+                enabled: root.menu-message-ready;
+                activated => { EmailReader.command("zoom-in"); }
+            }
+            MenuItem {
+                title: @tr("Zoom Out");
+                shortcut: Shortcuts.zoom-out;
+                enabled: root.menu-message-ready;
+                activated => { EmailReader.command("zoom-out"); }
+            }
+            MenuItem {
+                title: @tr("Actual Size");
+                shortcut: Shortcuts.zoom-reset;
+                enabled: root.menu-message-ready;
+                activated => { EmailReader.command("zoom-reset"); }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: @tr("Message Beside List");
+                checkable: true;
+                checked: root.workspace_layout == "default";
+                activated => {
+                    root.workspace_layout = "default";
+                    root.save_workspace_layout(root.workspace_layout);
+                }
+            }
+            MenuItem {
+                title: @tr("Message Below List");
+                checkable: true;
+                checked: root.workspace_layout == "stacked";
+                activated => {
+                    root.workspace_layout = "stacked";
+                    root.save_workspace_layout(root.workspace_layout);
+                }
+            }
+            MenuItem {
+                title: @tr("Message List Only");
+                checkable: true;
+                checked: root.workspace_layout == "minimal";
+                activated => {
+                    root.workspace_layout = "minimal";
+                    root.save_workspace_layout(root.workspace_layout);
+                }
+            }
+        }
+        Menu {
+            title: @tr("Menu bar" => "Message");
+            MenuItem {
+                title: @tr("Reply");
+                shortcut: Shortcuts.reply;
+                enabled: root.menu-message-ready && LocalMailUi.can-send;
+                activated => { root.compose_message_action("reply"); }
+            }
+            MenuItem {
+                title: @tr("Reply All");
+                shortcut: Shortcuts.reply-all;
+                enabled: root.menu-message-ready && LocalMailUi.can-send;
+                activated => { root.compose_message_action("reply_all"); }
+            }
+            MenuItem {
+                title: @tr("Forward");
+                shortcut: Shortcuts.forward;
+                enabled: root.menu-message-ready && LocalMailUi.can-send;
+                activated => { root.compose_message_action("forward"); }
+            }
+        }
+        Menu {
+            title: @tr("Menu bar" => "Window");
+            MenuItem {
+                title: @tr("Minimize");
+                shortcut: Shortcuts.minimize;
+                activated => { WindowChrome.minimize(); }
+            }
+            MenuItem {
+                title: @tr("Zoom");
+                activated => { WindowChrome.toggle-maximize(); }
+            }
         }
     }
 

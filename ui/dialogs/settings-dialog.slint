@@ -4190,6 +4190,9 @@ export component SettingsDialog inherits Rectangle {
                             Text { height: max(20px, self.preferred-height); text: @tr("Move through mail without leaving the keyboard."); color: root.secondary-text; font-size: TypeScale.secondary; vertical-alignment: center; wrap: word-wrap; }
                             ShortcutSection { vertical-stretch: 0; title: @tr("Mail"); surface: root.surface; card-border-color: root.border-subtle; heading: root.heading;
                                 ShortcutRow { title: @tr("Compose a new message"); keys: [Shortcuts.compose]; title-color: root.body-text; separator-color: root.faint-text; }
+                                if KeyboardKeys.apple : ShortcutRow { title: @tr("Reply"); keys: [Shortcuts.reply]; title-color: root.body-text; separator-color: root.faint-text; }
+                                if KeyboardKeys.apple : ShortcutRow { title: @tr("Reply all"); keys: [Shortcuts.reply-all]; title-color: root.body-text; separator-color: root.faint-text; }
+                                if KeyboardKeys.apple : ShortcutRow { title: @tr("Forward"); keys: [Shortcuts.forward]; title-color: root.body-text; separator-color: root.faint-text; }
                                 ShortcutRow { title: @tr("Send the message"); keys: KeyboardKeys.apple ? [Shortcuts.send, Shortcuts.send-alternate] : [Shortcuts.send]; title-color: root.body-text; separator-color: root.faint-text; }
                                 ShortcutRow { title: @tr("Edit a message as new"); keys: [Shortcuts.edit-as-new]; title-color: root.body-text; separator-color: root.faint-text; }
                                 ShortcutRow { title: @tr("Show a message's source"); keys: [Shortcuts.message-source]; title-color: root.body-text; separator-color: root.faint-text; }
