@@ -12,7 +12,8 @@ export component AttachmentPreviewDialog inherits Rectangle {
     background: AppTheme.scrim; z: 2000;
     accessible-role: groupbox; accessible-label: MailAttachments.name;
     changed visible => { if root.visible { keys.focus(); } }
-    TouchArea {}
+    // A click on the backdrop, outside the panel, closes the preview.
+    TouchArea { clicked => { MailAttachments.command("close", ""); } }
     // The desktop panel stays below integrated window controls.
     private property <length> controls-inset: WindowChrome.controls-visible && !root.compact ? WindowChrome.band-height : 0px;
     panel := Rectangle {
@@ -21,6 +22,8 @@ export component AttachmentPreviewDialog inherits Rectangle {
         width: root.compact ? parent.width : min(1000px, parent.width - 48px);
         height: root.compact ? parent.height : parent.height - root.controls-inset - 48px;
         background: AppTheme.surface; border-radius: root.compact ? 0px : LayoutMetrics.corner-base * 1.2;
+        // Clicks inside the panel stay with it.
+        TouchArea {}
         keys := FocusScope {
             key-pressed(event) => {
                 if event.text == Key.Escape { MailAttachments.command("close", ""); return accept; }
