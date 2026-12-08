@@ -723,10 +723,16 @@ export component ComposerRecipients inherits Rectangle {
         }
     }
 
+    // A message that already has recipients, such as a reply, a draft or
+    // one moved into its own window, goes on in its body.
+    init => {
+        if root.open && root.to == "" {
+            to-row.focus();
+        }
+    }
+
     changed open => {
         if root.open {
-            // A message that already has recipients, such as a reply, a
-            // draft or one moved into its own window, goes on in its body.
             if root.to == "" {
                 to-row.focus();
             }

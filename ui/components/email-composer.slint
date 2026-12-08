@@ -378,18 +378,30 @@ export component EmailComposer inherits Rectangle {
         }
     }
 
+    function opened() {
+        // The typing proxy starts where the visible caret is.
+        body-input.set-selection-offsets(root.selection-start, root.selection-end);
+        root.editor-layout-changed();
+        // The recipients' row takes focus only while it is empty. A signature has none.
+        if root.to != "" || root.signature-mode {
+            body-input.focus();
+        }
+    }
+
+    // The main window creates its composer only once a message opens, so
+    // `open` starts out true and never changes there.
+    init => {
+        if root.open {
+            root.opened();
+        }
+    }
+
     changed open => {
         if (!root.open) {
             root.confirm-discard = false;
             root.templates-open = false;
         } else {
-            // The typing proxy starts where the visible caret is.
-            body-input.set-selection-offsets(root.selection-start, root.selection-end);
-            root.editor-layout-changed();
-            // The recipients' row takes focus only while it is empty. A signature has none.
-            if root.to != "" || root.signature-mode {
-                body-input.focus();
-            }
+            root.opened();
         }
     }
     changed editor-width => { root.editor-layout-changed(); }
