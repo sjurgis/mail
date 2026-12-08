@@ -891,6 +891,18 @@ pub(super) fn register_settings_preference_callbacks(
         }
     });
 
+    let state_for_stacked = Rc::clone(state);
+    let runtime_for_stacked = runtime.clone();
+    app.on_save_stacked_list_fraction(move |fraction| {
+        let Some(core) = state_for_stacked.borrow().core.clone() else {
+            return;
+        };
+        let permille = (fraction.clamp(0.0, 1.0) * 1000.0).round() as u32;
+        if let Err(error) = runtime_for_stacked.block_on(core.set_stacked_list_permille(permille)) {
+            tracing::warn!("could not save the stacked list height: {error}");
+        }
+    });
+
     let app_weak = app.as_weak();
     let state_for_avatar_style = Rc::clone(state);
     let runtime_for_avatar_style = runtime.clone();

@@ -26,6 +26,8 @@ export component MailView inherits FocusScope {
     in property <string> layout-mode: "default";
     in-out property <length> list-pane-width: LayoutMetrics.list-pane-width;
     callback list-pane-width-committed(length);
+    in-out property <float> stacked-list-fraction: 0.4;
+    callback stacked-list-fraction-committed(float);
     in property <bool> show-avatars: true;
     in property <bool> loading: false;
     in property <[EmailRow]> emails: [];
@@ -106,9 +108,9 @@ export component MailView inherits FocusScope {
         LayoutMetrics.list-pane-width,
         root.list-pane-maximum-width
     );
-    // Stacked, the list takes two fifths of the height, leaving the message
-    // at least room for its header and a few lines.
-    private property <length> stacked-list-height: max(120px, min(root.height * 0.4, root.height - 280px));
+    // Stacked, the list takes the share of the height its divider was
+    // dragged to, leaving the message room for its header and a few lines.
+    private property <length> stacked-list-height: max(120px, min(root.height * root.stacked-list-fraction, root.height - 200px));
     private property <length> single-pane-content-x: root.compact ? 0px : root.desktop-sidebar-width;
     private property <length> single-pane-content-width: max(0px, root.width - root.single-pane-content-x);
     private property <length> page-transition-distance: root.compact
@@ -490,13 +492,37 @@ export component MailView inherits FocusScope {
                     }
                 }
 
-                // Below the list, a line stands in for the resize handle.
+                // Below the list, a divider that drags to resize, like Mail's.
                 if root.stacked : Rectangle {
                     x: 0px;
                     y: root.stacked-list-height;
                     width: parent.width;
                     height: LayoutMetrics.divider-width;
-                    background: root.border;
+                    background: stacked-resize.pressed || stacked-resize.has-hover ? root.accent : root.border;
+                    z: 2;
+                    stacked-resize := TouchArea {
+                        x: 0px;
+                        y: -(LayoutMetrics.pane-resize-hit-width - parent.height) / 2;
+                        width: parent.width;
+                        height: LayoutMetrics.pane-resize-hit-width;
+                        mouse-cursor: row-resize;
+                        accessible-role: none;
+                        private property <length> pointer-y: parent.y + self.y + self.mouse-y;
+                        moved => {
+                            if self.pressed && panes.height > 0px {
+                                root.stacked-list-fraction = clamp(self.pointer-y / panes.height, 0.1, 0.9);
+                            }
+                        }
+                        pointer-event(event) => {
+                            if event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
+                                root.stacked-list-fraction-committed(root.stacked-list-fraction);
+                            }
+                        }
+                        double-clicked => {
+                            root.stacked-list-fraction = 0.4;
+                            root.stacked-list-fraction-committed(0.4);
+                        }
+                    }
                 }
 
                 desktop-reading-pane := BoundReadingPane {

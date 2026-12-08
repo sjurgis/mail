@@ -1054,6 +1054,11 @@ pub(crate) fn apply_settings(app: &AppWindow, settings: &Settings) {
     );
     app.set_monochrome_sidebar_icons(settings.monochrome_sidebar_icons);
     app.set_monochrome_avatars(settings.monochrome_avatars);
+    app.set_workspace_stacked_list_fraction(
+        flectar_mail_core::models::normalized_stacked_list_permille(settings.stacked_list_permille)
+            as f32
+            / 1000.0,
+    );
     crate::corners::apply(app, settings.corners);
     crate::app_icon::apply(app, settings.app_icon);
     app.set_show_avatars(settings.show_avatars);

@@ -3576,6 +3576,10 @@ pub struct Settings {
     /// color picked from the address.
     #[serde(default)]
     pub monochrome_avatars: bool,
+    /// The share of the mail pane the list takes when the message sits below
+    /// it, in thousandths.
+    #[serde(default = "default_stacked_list_permille")]
+    pub stacked_list_permille: u32,
     #[serde(default)]
     pub app_icon: AppIcon,
     /// UI language: "system" follows the OS locale, otherwise a code like "en".
@@ -3983,6 +3987,15 @@ fn default_embedding_backend() -> String {
 fn default_embedding_model() -> String {
     crate::embed::DEFAULT_MODEL.into()
 }
+fn default_stacked_list_permille() -> u32 {
+    400
+}
+
+/// Keeps the stacked list between a tenth and nine tenths of the pane.
+pub fn normalized_stacked_list_permille(value: u32) -> u32 {
+    value.clamp(100, 900)
+}
+
 fn default_language() -> String {
     "system".into()
 }
@@ -4089,6 +4102,7 @@ impl Default for Settings {
             window_frame: default_window_frame(),
             monochrome_sidebar_icons: false,
             monochrome_avatars: false,
+            stacked_list_permille: default_stacked_list_permille(),
             app_icon: AppIcon::default(),
             language: "system".into(),
             time_format: TimeFormat::default(),

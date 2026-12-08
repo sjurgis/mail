@@ -2325,6 +2325,12 @@ impl CoreMailSource {
             .await
     }
 
+    pub async fn set_stacked_list_permille(&self, permille: u32) -> Result<(), String> {
+        let permille = flectar_mail_core::models::normalized_stacked_list_permille(permille);
+        self.update_settings(move |settings| settings.stacked_list_permille = permille)
+            .await
+    }
+
     pub async fn set_monochrome_avatars(&self, enabled: bool) -> Result<(), String> {
         self.update_settings(move |settings| settings.monochrome_avatars = enabled)
             .await

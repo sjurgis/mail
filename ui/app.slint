@@ -1278,6 +1278,7 @@ export component AppWindow inherits Window {
     callback save_time_format(string);
     callback save_sidebar_icon_style(bool);
     callback save_avatar_style(bool);
+    callback save_stacked_list_fraction(float);
     callback save_notification_settings(bool, bool, string);
     callback save_unread_badge(bool);
     callback save_sync_interval(int);
@@ -1667,6 +1668,8 @@ export component AppWindow inherits Window {
     in-out property <bool> show_account_markers: false;
     in-out property <string> workspace_layout: "default";
     in-out property <length> workspace_list_pane_width: LayoutMetrics.list-pane-width;
+    // The list's share of the height when the message sits below it.
+    in-out property <float> workspace_stacked_list_fraction: 0.4;
     in-out property <string> language_mode: "system";
     // "automatic" follows the regional clock; "12h" and "24h" fix it.
     in-out property <string> time_format: "automatic";
@@ -2427,6 +2430,8 @@ export component AppWindow inherits Window {
             layout-mode: root.workspace_layout;
             list-pane-width <=> root.workspace_list_pane_width;
             list-pane-width-committed(width) => { root.save_workspace_list_pane_width(width); }
+            stacked-list-fraction <=> root.workspace_stacked_list_fraction;
+            stacked-list-fraction-committed(fraction) => { root.save_stacked_list_fraction(fraction); }
             show-avatars: root.show_avatars;
             emails: root.emails;
             list_entries: root.mail_list_entries;
