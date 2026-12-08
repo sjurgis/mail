@@ -9,6 +9,7 @@ import { TypeScale } from "../typography.slint";
 import { ConfirmationDialog } from "confirmation-dialog.slint";
 import { IconButton } from "controls.slint";
 import { LayoutMetrics } from "../design-system.slint";
+import { KeyboardKeys } from "kbd.slint";
 import { PopupMenu, PopupMenuEntry } from "popup-menu.slint";
 
 
@@ -786,6 +787,12 @@ export component EmailComposer inherits Rectangle {
                             return accept;
                         }
                         if ((event.modifiers.control || event.modifiers.meta) && event.text == Key.Return && root.can-send) {
+                            root.submit(true);
+                            return accept;
+                        }
+                        // Command-D sends on Apple platforms (Shortcuts.send-alternate).
+                        if (KeyboardKeys.apple && event.modifiers.control && !event.modifiers.alt
+                            && event.text.to-lowercase() == "d" && root.can-send) {
                             root.submit(true);
                             return accept;
                         }

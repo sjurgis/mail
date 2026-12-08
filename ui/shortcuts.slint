@@ -5,6 +5,12 @@ import { KeyboardKeys } from "components/kbd.slint";
 // platforms and `Meta` is Control there.
 export global Shortcuts {
     out property <keys> compose: @keys(Control + N);
+    // Sends the message being written. Command-D sends on Apple platforms
+    // as well, where Return with Command is a stretch.
+    out property <keys> send: @keys(Control + Return);
+    out property <keys> send-alternate: @keys(Control + D);
+    // The key every Mac app and many others open their settings with.
+    out property <keys> settings: @keys(Control + Comma);
     out property <keys> search: @keys(Control + K);
     out property <keys> search-alternate: @keys(Slash);
     out property <keys> archive: @keys(A);

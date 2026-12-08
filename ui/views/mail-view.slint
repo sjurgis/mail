@@ -254,6 +254,10 @@ export component MailView inherits FocusScope {
         keys: Shortcuts.check-all-mail-alternate;
         activated => { root.sync_mail(); }
     }
+    KeyBinding {
+        keys: Shortcuts.settings;
+        activated => { root.show-settings(); }
+    }
 
     init => {
         // A new mail view starts at the top; an earlier view's offset is stale.
