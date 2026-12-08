@@ -355,7 +355,9 @@ pub(super) fn select_message(
             return Ok(());
         };
         if state.query.trim().is_empty() && app.get_group_mail_by_date() {
-            state.mail_groups.reveal(&mail_group_key(date_ms, Local::now()));
+            for key in mail_group_keys(date_ms, Local::now()) {
+                state.mail_groups.reveal(&key);
+            }
         }
         // A restored tab's open message belongs to its own conversation.
         if state

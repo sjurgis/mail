@@ -14,7 +14,36 @@ pub(super) struct MailGroupState {
     next_generation: u64,
 }
 
+/// Earlier years and their months start folded, so the list reads as a short
+/// run of years that open into months, and the next year is always one
+/// scroll away. Their entries in `collapsed` record that they were opened.
+fn starts_collapsed(key: &str) -> bool {
+    key.starts_with("year:") || key.starts_with("ym:")
+}
+
+fn state_key(key: &str) -> String {
+    if starts_collapsed(key) {
+        format!("open:{key}")
+    } else {
+        key.to_owned()
+    }
+}
+
 impl MailGroupState {
+    pub fn is_collapsed(&self, key: &str) -> bool {
+        self.collapsed.contains(&state_key(key)) != starts_collapsed(key)
+    }
+
+    /// Flips the stored state and returns whether the group is now expanded.
+    fn flip(&mut self, key: &str) -> bool {
+        let expanded = self.is_collapsed(key);
+        let stored = state_key(key);
+        if !self.collapsed.remove(&stored) {
+            self.collapsed.insert(stored);
+        }
+        expanded
+    }
+
     pub fn clear(&mut self) {
         self.collapsed.clear();
         self.opening.clear();
@@ -28,12 +57,11 @@ impl MailGroupState {
         self.next_generation = self.next_generation.wrapping_add(1);
         let generation = self.next_generation;
         self.generations.insert(key.to_owned(), generation);
-        let expanded = self.collapsed.remove(key);
+        let expanded = self.flip(key);
         if expanded {
             self.closing.remove(key);
             self.opening.insert(key.to_owned());
         } else {
-            self.collapsed.insert(key.to_owned());
             self.opening.remove(key);
             self.closing.insert(key.to_owned());
         }
@@ -41,7 +69,8 @@ impl MailGroupState {
     }
 
     pub fn reveal(&mut self, key: &str) {
-        if self.collapsed.remove(key) {
+        if self.is_collapsed(key) {
+            self.flip(key);
             self.next_generation = self.next_generation.wrapping_add(1);
             self.generations.insert(key.to_owned(), self.next_generation);
             self.closing.remove(key);
@@ -63,6 +92,8 @@ struct DateGroup {
     /// What the section's header says: a named recent period, a month of
     /// this year ("month-1" to "month-12"), or an earlier year's number.
     kind: String,
+    /// The year section holding an earlier year's month, as key and kind.
+    parent: Option<(String, String)>,
 }
 
 const MONTH_KINDS: [&str; 12] = [
@@ -78,6 +109,7 @@ fn date_group(timestamp_ms: i64, now: DateTime<Local>) -> DateGroup {
         return DateGroup {
             key: "unknown".into(),
             kind: "unknown".into(),
+            parent: None,
         };
     };
     let day = date.date_naive();
@@ -109,17 +141,35 @@ fn date_group(timestamp_ms: i64, now: DateTime<Local>) -> DateGroup {
             MONTH_KINDS[date.month0() as usize],
         )
     } else {
-        // Earlier years get a section each, named by the year's number.
+        // Earlier years get a section each, named by the year's number,
+        // which opens into its months.
         return DateGroup {
-            key: format!("year:{}", date.year()),
-            kind: date.year().to_string(),
+            key: format!("ym:{}-{:02}", date.year(), date.month()),
+            kind: MONTH_KINDS[date.month0() as usize].into(),
+            parent: Some((format!("year:{}", date.year()), date.year().to_string())),
         };
     };
-    DateGroup { key, kind: kind.into() }
+    DateGroup {
+        key,
+        kind: kind.into(),
+        parent: None,
+    }
 }
 
+#[cfg(test)]
 pub(super) fn mail_group_key(timestamp_ms: i64, now: DateTime<Local>) -> String {
     date_group(timestamp_ms, now).key
+}
+
+/// The sections holding a message, outermost first.
+pub(super) fn mail_group_keys(timestamp_ms: i64, now: DateTime<Local>) -> Vec<String> {
+    let group = date_group(timestamp_ms, now);
+    group
+        .parent
+        .map(|(key, _)| key)
+        .into_iter()
+        .chain(std::iter::once(group.key))
+        .collect()
 }
 
 /// The list's rows with the date sections of `order` around them. The
@@ -185,19 +235,35 @@ pub(super) fn project_mail_list<M: std::borrow::Borrow<MailMessage>>(
             std::mem::take(&mut older_rows),
         );
     }
-    for (group, _, group_rows) in ordered {
-        let collapsed = groups.collapsed.contains(&group.key);
-        entries.push(MailListEntry {
-            is_header: true,
-            group_key: group.key.clone().into(),
-            group_kind: group.kind.as_str().into(),
-            group_count: i32::try_from(group_rows.len()).unwrap_or(i32::MAX),
-            expanded: !collapsed,
-            show_row: false,
-            reveal_row: false,
-            email_index: -1,
-            email: EmailRow::default(),
-        });
+    let mut parent_counts = HashMap::<&str, usize>::new();
+    for (group, _, group_rows) in &ordered {
+        if let Some((key, _)) = &group.parent {
+            *parent_counts.entry(key.as_str()).or_default() += group_rows.len();
+        }
+    }
+    let mut open_parent: Option<String> = None;
+    for (group, _, group_rows) in &ordered {
+        if let Some((parent_key, parent_kind)) = &group.parent {
+            if open_parent.as_deref() != Some(parent_key) {
+                open_parent = Some(parent_key.clone());
+                let count = parent_counts.get(parent_key.as_str()).copied().unwrap_or(0);
+                entries.push(header_entry(
+                    parent_key,
+                    parent_kind,
+                    count,
+                    !groups.is_collapsed(parent_key),
+                ));
+            }
+            // A folded year hides its months along with their mail.
+            if groups.is_collapsed(parent_key) {
+                display_index += group_rows.len();
+                continue;
+            }
+        } else {
+            open_parent = None;
+        }
+        let collapsed = groups.is_collapsed(&group.key);
+        entries.push(header_entry(&group.key, &group.kind, group_rows.len(), !collapsed));
         for row in group_rows {
             if !collapsed || groups.closing.contains(&group.key) {
                 entries.push(message_entry(
@@ -213,6 +279,20 @@ pub(super) fn project_mail_list<M: std::borrow::Borrow<MailMessage>>(
     }
     push_flat(&mut entries, &mut display_index, older_rows);
     entries
+}
+
+fn header_entry(key: &str, kind: &str, count: usize, expanded: bool) -> MailListEntry {
+    MailListEntry {
+        is_header: true,
+        group_key: key.into(),
+        group_kind: kind.into(),
+        group_count: i32::try_from(count).unwrap_or(i32::MAX),
+        expanded,
+        show_row: false,
+        reveal_row: false,
+        email_index: -1,
+        email: EmailRow::default(),
+    }
 }
 
 /// Rows without a section, which stay shown whatever is collapsed.
@@ -340,8 +420,9 @@ mod tests {
         assert_eq!(date_group(local_day(2025, 12, 20).timestamp_millis(), now).kind, "last-month");
         // Earlier years get a section each.
         let last_year = date_group(local_day(2025, 11, 20).timestamp_millis(), now);
-        assert_eq!(last_year.key, "year:2025");
-        assert_eq!(last_year.kind, "2025");
+        assert_eq!(last_year.key, "ym:2025-11");
+        assert_eq!(last_year.kind, "month-11");
+        assert_eq!(last_year.parent, Some(("year:2025".into(), "2025".into())));
     }
 
     #[test]
@@ -352,8 +433,64 @@ mod tests {
         assert_eq!(march.kind, "month-3");
         assert_eq!(date_group(local_day(2026, 8, 2).timestamp_millis(), now).kind, "last-month");
         assert_eq!(date_group(local_day(2026, 1, 1).timestamp_millis(), now).kind, "month-1");
-        assert_eq!(date_group(local_day(2019, 6, 1).timestamp_millis(), now).key, "year:2019");
+        assert_eq!(date_group(local_day(2019, 6, 1).timestamp_millis(), now).key, "ym:2019-06");
         assert_eq!(date_group(0, now).kind, "unknown");
+    }
+
+    #[test]
+    fn earlier_years_start_folded_and_open_into_months() {
+        let now = local_day(2026, 9, 30);
+        let dates = [
+            now,
+            local_day(2025, 11, 2),
+            local_day(2025, 11, 1),
+            local_day(2025, 3, 1),
+            local_day(2024, 6, 1),
+        ];
+        let mut messages = vec![crate::mail::fixture_messages()[0].clone(); dates.len()];
+        for (index, (message, date)) in messages.iter_mut().zip(dates).enumerate() {
+            message.id = index as i32;
+            message.date_ms = date.timestamp_millis();
+        }
+        let rows = messages
+            .iter()
+            .map(|message| EmailRow { id: message.id, ..Default::default() })
+            .collect::<Vec<_>>();
+        let mut groups = MailGroupState::default();
+        let headers = |groups: &MailGroupState| {
+            project_mail_list(&messages, &rows, groups, true, ListOrder::NewestFirst, now)
+                .iter()
+                .map(|entry| (entry.group_key.to_string(), entry.is_header, entry.group_count))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            headers(&groups),
+            [
+                ("day:2026-09-30".into(), true, 1),
+                ("day:2026-09-30".into(), false, 0),
+                ("year:2025".into(), true, 3),
+                ("year:2024".into(), true, 1),
+            ]
+        );
+        let (_, expanded) = groups.toggle("year:2025");
+        assert!(expanded);
+        assert_eq!(
+            headers(&groups)[2..],
+            [
+                ("year:2025".into(), true, 3),
+                ("ym:2025-11".into(), true, 2),
+                ("ym:2025-03".into(), true, 1),
+                ("year:2024".into(), true, 1),
+            ]
+        );
+        for key in mail_group_keys(messages[3].date_ms, now) {
+            groups.reveal(&key);
+        }
+        assert!(!groups.is_collapsed("ym:2025-03"));
+        assert!(groups.is_collapsed("ym:2025-11"));
+        let (_, expanded) = groups.toggle("year:2025");
+        assert!(!expanded);
+        assert_eq!(headers(&groups).len(), 4);
     }
 
     #[test]

@@ -203,8 +203,10 @@ use mail::{
     ComposeMessage, ComposeSource, CoreMailSource, MailCursor, MailMessage, MailMetadata,
     MailTarget, MailboxEntry, SidebarBadges, display_preview, preview_document,
 };
+#[cfg(test)]
+use mail_groups::mail_group_key;
 use mail_groups::{
-    MailGroupState, earlier_entry, mail_group_key, mail_list_entry_key, project_mail_list,
+    MailGroupState, earlier_entry, mail_group_keys, mail_list_entry_key, project_mail_list,
     same_mail_list_entry, server_only_entry,
 };
 use mail_render_projection::*;
