@@ -204,6 +204,7 @@ pub(crate) fn register(
             }
             *pdf_document.lock().unwrap() = None;
             ui.set_pdf_pages(0);
+            ui.set_pdf_sheets(Default::default());
             ui.set_preview_image(slint::Image::default());
             ui.set_preview_text("".into());
             ui.set_preview_open(false);
@@ -232,6 +233,7 @@ pub(crate) fn register(
             }
             *pdf_document.lock().unwrap() = None;
             ui.set_pdf_pages(0);
+            ui.set_pdf_sheets(Default::default());
             ui.set_preview_image(slint::Image::default());
             ui.set_preview_text("".into());
             return;
@@ -279,6 +281,7 @@ pub(crate) fn register(
             ui.set_preview_open(false);
             ui.set_preview_image(slint::Image::default());
             ui.set_pdf_pages(0);
+            ui.set_pdf_sheets(Default::default());
             *pdf_document.lock().unwrap() = None;
         }
         if matches!(action.as_str(), "preview" | "details" | "notifications" | "clear-notifications") {
@@ -290,6 +293,7 @@ pub(crate) fn register(
         }
         if matches!(action.as_str(), "preview" | "details" | "notifications" | "clear-notifications") {
             ui.set_pdf_pages(0);
+            ui.set_pdf_sheets(Default::default());
             ui.set_pdf_zoom(100);
             *pdf_document.lock().unwrap() = None;
         }
@@ -478,6 +482,16 @@ pub(crate) fn register(
                                 ui.set_preview_is_image(false);
                             }
                             Preview::Pdf(data, page) => {
+                                let fresh = !pdf_document
+                                    .lock()
+                                    .unwrap()
+                                    .as_ref()
+                                    .is_some_and(|document| std::sync::Arc::ptr_eq(document, &data));
+                                ui.set_pdf_sheets(crate::document_preview::place_pdf_sheet(
+                                    ui.get_pdf_sheets(),
+                                    fresh,
+                                    &page,
+                                ));
                                 *pdf_document.lock().unwrap() = Some(data);
                                 ui.set_pdf_page(page.index as i32);
                                 ui.set_pdf_pages(page.count as i32);

@@ -87,6 +87,41 @@ pub(crate) async fn preview(data: Vec<u8>, media: &str, name: &str) -> Result<Pr
     Ok(Preview::Text("Preview is available for PDF, images and text files. Download this file to view it in a local application.".into()))
 }
 
+/// Places a rendered PDF page among the document's sheets, which scroll as
+/// one continuous column. Only pages near the newest one stay decoded; the
+/// others go back to blank placeholders until they scroll into view again.
+pub(crate) fn place_pdf_sheet(
+    current: slint::ModelRc<slint::Image>,
+    fresh: bool,
+    page: &crate::pdf_preview::Page,
+) -> slint::ModelRc<slint::Image> {
+    use slint::Model;
+    let count = page.count as usize;
+    let index = page.index as usize;
+    let model = if !fresh && current.row_count() == count {
+        current
+    } else {
+        slint::ModelRc::new(slint::VecModel::from(vec![slint::Image::default(); count]))
+    };
+    for row in 0..count {
+        if row.abs_diff(index) > 3 && model.row_data(row).is_some_and(|image| image.size().width > 0)
+        {
+            model.set_row_data(row, slint::Image::default());
+        }
+    }
+    if index < count {
+        model.set_row_data(
+            index,
+            slint::Image::from_rgba8(slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+                &page.pixels,
+                page.width,
+                page.height,
+            )),
+        );
+    }
+    model
+}
+
 async fn decode_image(work: impl FnOnce() -> Result<Preview> + Send + 'static) -> Result<Preview> {
     let permit = IMAGE_SLOT
         .try_acquire()

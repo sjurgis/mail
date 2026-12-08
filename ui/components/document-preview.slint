@@ -11,11 +11,13 @@ component PageNavigation inherits HorizontalBox {
     in property <int> pages: 0;
     // A row of its own spreads the arrows to the edges.
     in property <bool> fill: false;
+    // A fixed width for the label, so the page shown never resizes the row.
+    in property <length> label-width;
     callback render-page(int, int);
     padding: 0px; spacing: 4px; cross-axis-alignment: center;
     horizontal-stretch: root.fill ? 1 : 0;
     ToolbarIconButton { compact: root.compact; icon-color: AppTheme.secondary; icon: @image-url("../icons/lucide/outline/chevron-left.svg"); tooltip-text: @tr("Previous page"); interactive: !root.busy && root.page > 0; clicked => { root.render-page(root.page - 1, 200); } }
-    Text { text: @tr("Page {} of {}", root.page + 1, root.pages); color: AppTheme.secondary; font-size: TypeScale.caption; vertical-alignment: center; horizontal-alignment: center; horizontal-stretch: root.fill ? 1 : 0; }
+    Text { text: @tr("Page {} of {}", root.page + 1, root.pages); min-width: root.label-width; preferred-width: root.label-width; color: AppTheme.secondary; font-size: TypeScale.caption; vertical-alignment: center; horizontal-alignment: center; horizontal-stretch: root.fill ? 1 : 0; overflow: elide; }
     ToolbarIconButton { compact: root.compact; icon-color: AppTheme.secondary; icon: @image-url("../icons/lucide/outline/chevron-right.svg"); tooltip-text: @tr("Next page"); interactive: !root.busy && root.page + 1 < root.pages; clicked => { root.render-page(root.page + 1, 200); } }
 }
 
@@ -28,6 +30,9 @@ export component DocumentPreview inherits Rectangle {
     // Raster resolution can change while its logical page size stays fixed.
     in property <float> raster-zoom: 1;
     in property <int> document-revision: 0;
+    // A PDF's pages, blank until rendered. With them, the pages scroll as
+    // one column and render as they come into view.
+    in property <[image]> sheets;
     callback render-page(int, int);
     private property <bool> fitting: true;
     private property <float> manual-zoom: 1;
@@ -37,18 +42,51 @@ export component DocumentPreview inherits Rectangle {
     // The page sits as a sheet on the canvas, inset like the email body.
     private property <length> sheet-gap: root.compact ? 8px : 16px;
     private property <float> zoom: root.fitting ? clamp((canvas.visible-width - 2 * root.sheet-gap) / 1px / max(1, root.natural-width), 0.1, 3) : root.manual-zoom;
-    changed document-revision => { root.fitting = true; root.manual-zoom = 1; canvas.content-x = 0px; canvas.content-y = 0px; }
-    changed page => { canvas.content-x = 0px; canvas.content-y = 0px; }
+    changed document-revision => { root.fitting = true; root.manual-zoom = 1; root.requested = -1; canvas.content-x = 0px; canvas.content-y = 0px; }
+    changed page => { if !root.continuous { canvas.content-x = 0px; canvas.content-y = 0px; } }
+    private property <bool> continuous: root.pages > 0 && root.sheets.length == root.pages;
+    private property <length> sheet-width: root.natural-width * root.zoom * 1px;
+    private property <length> sheet-height: root.natural-height * root.zoom * 1px;
+    private property <length> stride: root.sheet-height + root.sheet-gap;
+    // The page under the top third of the view.
+    private property <int> visible-page: root.continuous && root.stride > 0px
+        ? clamp(floor((-canvas.content-y + canvas.visible-height / 3) / root.stride), 0, root.pages - 1)
+        : root.page;
+    // The label's copy of the page in view. Copied on change, so the label's
+    // size never feeds back into the layout the page is measured from.
+    private property <int> label-page: 0;
+    changed visible-page => { root.label-page = root.visible-page; }
+    pure function missing(index: int) -> bool {
+        return index >= 0 && index < root.sheets.length && root.sheets[index].width == 0;
+    }
+    // The nearest page still blank: the one in view, then its neighbours.
+    private property <int> wanted: !root.continuous ? -1
+        : root.missing(root.visible-page) ? root.visible-page
+        : root.missing(root.visible-page + 1) ? root.visible-page + 1
+        : root.missing(root.visible-page - 1) ? root.visible-page - 1
+        : -1;
+    private property <int> requested: -1;
+    render-timer := Timer {
+        interval: 40ms;
+        running: root.wanted >= 0 && !root.busy && root.wanted != root.requested;
+        triggered => { root.requested = root.wanted; root.render-page(root.wanted, 200); }
+    }
+    function go-to-page(index: int) {
+        if root.continuous { canvas.content-y = -(clamp(index, 0, root.pages - 1) * root.stride); }
+        else { root.render-page(index, 200); }
+    }
     min-width: 0px; min-height: 0px; max-width: 100000px;
     horizontal-stretch: 1; vertical-stretch: 1;
     function command(action: string) {
+        let shown = root.visible-page;
         if action == "fit" { root.fitting = true; }
         else {
             private-zoom = ZoomApi.resolve(action, root.zoom, 0.1, 3);
             if private-zoom > 0 { root.manual-zoom = clamp(private-zoom, 0.1, 3); root.fitting = false; }
         }
         root.revision += 1;
-        canvas.content-x = 0px; canvas.content-y = 0px;
+        canvas.content-x = 0px;
+        canvas.content-y = root.continuous ? -(shown * root.stride) : 0px;
     }
     private property <float> private-zoom: 1;
     private property <length> toolbar-inset: 10px;
@@ -61,7 +99,8 @@ export component DocumentPreview inherits Rectangle {
             > root.width - 2 * (LayoutMetrics.divider-width + root.toolbar-inset);
     page-label-probe := Text {
         visible: false; accessible-role: none;
-        text: @tr("Page {} of {}", root.page + 1, root.pages); font-size: TypeScale.caption;
+        // The widest label: the last page's number on both sides.
+        text: @tr("Page {} of {}", root.pages, root.pages); font-size: TypeScale.caption;
     }
     // Framed like the email reader's message card: controls on top, then
     // the document on the page background.
@@ -80,15 +119,15 @@ export component DocumentPreview inherits Rectangle {
             zoom-controls := ZoomControls { compact: root.compact; zoom: root.zoom; minimum: 0.1; fitting: root.fitting; revision: root.revision; available: root.source.width > 0; command(action) => { root.command(action); } }
             Rectangle { horizontal-stretch: 1; }
             if root.pages > 0 && !root.pages-below : PageNavigation {
-                compact: root.compact; busy: root.busy; page: root.page; pages: root.pages;
-                render-page(page, zoom) => { root.render-page(page, zoom); }
+                compact: root.compact; busy: root.busy && !root.continuous; page: root.label-page; pages: root.pages; label-width: page-label-probe.preferred-width;
+                render-page(page, zoom) => { root.go-to-page(page); }
             }
         }
         if root.pages-below : PageNavigation {
             fill: true;
             padding-left: root.toolbar-inset; padding-right: root.toolbar-inset; padding-bottom: 4px;
-            compact: root.compact; busy: root.busy; page: root.page; pages: root.pages;
-            render-page(page, zoom) => { root.render-page(page, zoom); }
+            compact: root.compact; busy: root.busy && !root.continuous; page: root.label-page; pages: root.pages; label-width: page-label-probe.preferred-width;
+            render-page(page, zoom) => { root.go-to-page(page); }
         }
         Rectangle { height: LayoutMetrics.divider-width; background: AppTheme.border-subtle; }
         Rectangle {
@@ -98,8 +137,23 @@ export component DocumentPreview inherits Rectangle {
                 width: parent.width; height: parent.height;
                 mouse-drag-pan-enabled: true;
                 content-width: max(self.visible-width, root.natural-width * root.zoom * 1px + 2 * root.sheet-gap);
-                content-height: max(self.visible-height, root.natural-height * root.zoom * 1px + 2 * root.sheet-gap);
-                Rectangle {
+                content-height: root.continuous
+                    ? max(self.visible-height, root.pages * root.stride + root.sheet-gap)
+                    : max(self.visible-height, root.natural-height * root.zoom * 1px + 2 * root.sheet-gap);
+                if root.continuous : Rectangle {
+                    width: canvas.content-width;
+                    height: root.pages * root.stride + root.sheet-gap;
+                    for sheet[index] in root.sheets : Rectangle {
+                        x: max(root.sheet-gap, (canvas.visible-width - self.width) / 2);
+                        y: root.sheet-gap + index * root.stride;
+                        width: root.sheet-width;
+                        height: root.sheet-height;
+                        background: white;
+                        Image { width: parent.width; height: parent.height; source: sheet; image-fit: contain; }
+                        Rectangle { border-width: LayoutMetrics.divider-width; border-color: AppTheme.border; }
+                    }
+                }
+                if !root.continuous : Rectangle {
                     x: max(root.sheet-gap, (canvas.visible-width - self.width) / 2);
                     y: root.sheet-gap;
                     width: root.natural-width * root.zoom * 1px;

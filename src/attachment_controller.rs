@@ -387,6 +387,7 @@ fn close(ui: &MailAttachments<'_>, generation: &AtomicU64, session: &RefCell<Ses
     ui.set_text("".into());
     ui.set_status("".into());
     ui.set_pages(0);
+    ui.set_sheets(Default::default());
     ui.set_is_image(false);
 }
 
@@ -527,6 +528,16 @@ pub(crate) fn register(
             ui.set_busy(false);
             match result {
                 Ok(Some(Preview::Pdf(data, page))) => {
+                    let fresh = !session
+                        .borrow()
+                        .document
+                        .as_ref()
+                        .is_some_and(|document| Arc::ptr_eq(document, &data));
+                    ui.set_sheets(crate::document_preview::place_pdf_sheet(
+                        ui.get_sheets(),
+                        fresh,
+                        &page,
+                    ));
                     session.borrow_mut().document = Some(data);
                     ui.set_page(page.index as i32);
                     ui.set_pages(page.count as i32);

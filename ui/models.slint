@@ -771,6 +771,8 @@ export global MailAttachments {
     in-out property <bool> is-image: false;
     in-out property <int> page: 0;
     in-out property <int> pages: 0;
+    // Every page of a PDF, blank until rendered, for continuous scrolling.
+    in-out property <[image]> sheets;
     in-out property <int> revision: 0;
     callback command(string, string);
 }

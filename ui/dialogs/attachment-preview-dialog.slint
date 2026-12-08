@@ -42,7 +42,7 @@ export component AttachmentPreviewDialog inherits Rectangle {
                 }
                 if MailAttachments.is-image : DocumentPreview {
                     compact: root.compact; source: MailAttachments.image; busy: MailAttachments.busy;
-                    page: MailAttachments.page; pages: MailAttachments.pages;
+                    page: MailAttachments.page; pages: MailAttachments.pages; sheets: MailAttachments.sheets;
                     raster-zoom: MailAttachments.pages > 0 ? 2 : 1; document-revision: MailAttachments.revision;
                     render-page(page, zoom) => { MailAttachments.command("page", "" + page); }
                 }

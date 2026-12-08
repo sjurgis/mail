@@ -75,6 +75,7 @@ export global FilesUi {
     in-out property <bool> pdf-supported: true;
     in-out property <int> pdf-page: 0;
     in-out property <int> pdf-pages: 0;
+    in-out property <[image]> pdf-sheets;
     in-out property <int> pdf-zoom: 100;
     in-out property <image> preview-image;
     in-out property <bool> preview-is-image: false;
@@ -648,7 +649,7 @@ export component FilesView inherits Rectangle {
                 if FilesUi.preview-open && FilesUi.activity-open : Button { vertical-stretch: 0; text: @tr("Clear displayed activity"); enabled: !FilesUi.busy; clicked => { FilesUi.command("clear-notifications", "", ""); } }
                 if FilesUi.preview-open && FilesUi.preview-is-image : DocumentPreview {
                     compact: root.compact; busy: FilesUi.busy; source: FilesUi.preview-image;
-                    page: FilesUi.pdf-page; pages: FilesUi.pdf-pages;
+                    page: FilesUi.pdf-page; pages: FilesUi.pdf-pages; sheets: FilesUi.pdf-sheets;
                     raster-zoom: FilesUi.pdf-pages > 0 ? 2 : 1;
                     document-revision: FilesUi.selected;
                     render-page(page, zoom) => { FilesUi.command("pdf-page", "" + page, "200"); }
