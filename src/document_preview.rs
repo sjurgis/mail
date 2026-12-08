@@ -34,6 +34,167 @@ pub(crate) fn declared_pdf(media: &str, name: &str) -> bool {
             .is_some_and(|suffix| suffix.eq_ignore_ascii_case(b".pdf"))
 }
 
+const DOCX_TYPE: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/// Whether a file is a Word document, by its media type or, when that is
+/// missing or generic, a `.docx` name.
+pub(crate) fn declared_docx(media: &str, name: &str) -> bool {
+    let media = media.split(';').next().unwrap_or("").trim();
+    if media.eq_ignore_ascii_case(DOCX_TYPE) {
+        return true;
+    }
+    (media.is_empty()
+        || media.eq_ignore_ascii_case("application/zip")
+        || GENERIC_TYPES.into_iter().any(|kind| media.eq_ignore_ascii_case(kind)))
+        && name
+            .as_bytes()
+            .get(name.len().saturating_sub(5)..)
+            .is_some_and(|suffix| suffix.eq_ignore_ascii_case(b".docx"))
+}
+
+/// The text of a Word document: its paragraphs, with headings set apart.
+/// Formatting, images and layout are left out.
+fn docx_text(data: &[u8]) -> Result<String> {
+    use std::io::Read;
+    let unreadable = || "Could not read this document. Download it to view locally.".to_string();
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(data)).map_err(|_| unreadable())?;
+    let file = archive.by_name("word/document.xml").map_err(|_| unreadable())?;
+    let mut xml = String::new();
+    file.take(32 * 1024 * 1024)
+        .read_to_string(&mut xml)
+        .map_err(|_| unreadable())?;
+    let text = document_xml_text(&xml);
+    if text.trim().is_empty() {
+        return Ok("This document has no text to preview. Download it to view locally.".into());
+    }
+    Ok(text)
+}
+
+fn unescape_xml(text: &str, out: &mut String) {
+    let mut rest = text;
+    while let Some(amp) = rest.find('&') {
+        out.push_str(&rest[..amp]);
+        rest = &rest[amp..];
+        let Some(end) = rest.find(';').filter(|end| *end <= 10) else {
+            out.push('&');
+            rest = &rest[1..];
+            continue;
+        };
+        let entity = &rest[1..end];
+        let decoded = match entity {
+            "amp" => Some('&'),
+            "lt" => Some('<'),
+            "gt" => Some('>'),
+            "quot" => Some('"'),
+            "apos" => Some('\''),
+            _ => entity
+                .strip_prefix("#x")
+                .and_then(|hex| u32::from_str_radix(hex, 16).ok())
+                .or_else(|| entity.strip_prefix('#').and_then(|dec| dec.parse().ok()))
+                .and_then(char::from_u32),
+        };
+        match decoded {
+            Some(c) => {
+                out.push(c);
+                rest = &rest[end + 1..];
+            }
+            None => {
+                out.push('&');
+                rest = &rest[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+}
+
+/// Reads WordprocessingML's paragraphs (`w:p`), runs of text (`w:t`), tabs
+/// and breaks, and paragraph styles naming a title or heading.
+fn document_xml_text(xml: &str) -> String {
+    const LIMIT: usize = 1024 * 1024;
+    let mut out = String::new();
+    let mut paragraph = String::new();
+    let mut heading: Option<u8> = None;
+    let mut in_text = false;
+    let mut rest = xml;
+    while let Some(open) = rest.find('<') {
+        if in_text {
+            unescape_xml(&rest[..open], &mut paragraph);
+        }
+        rest = &rest[open + 1..];
+        let Some(close) = rest.find('>') else { break };
+        let tag = &rest[..close];
+        rest = &rest[close + 1..];
+        let self_closing = tag.ends_with('/');
+        let tag = tag.trim_end_matches('/');
+        let (name, attributes) = tag.split_once(char::is_whitespace).unwrap_or((tag, ""));
+        match name {
+            "w:p" if !self_closing => {
+                paragraph.clear();
+                heading = None;
+            }
+            "w:pStyle" => {
+                let value = attributes
+                    .split_once("w:val=\"")
+                    .and_then(|(_, value)| value.split('"').next())
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                heading = if value == "title" {
+                    Some(1)
+                } else {
+                    value
+                        .strip_prefix("heading")
+                        .and_then(|level| level.trim().parse().ok())
+                };
+            }
+            "w:t" if !self_closing => in_text = true,
+            "/w:t" => in_text = false,
+            "w:tab" => paragraph.push('\t'),
+            "w:br" | "w:cr" => paragraph.push('\n'),
+            "/w:tc" => {
+                if out.ends_with('\n') {
+                    out.pop();
+                }
+                out.push_str("\t");
+            }
+            "/w:tr" => {
+                if out.ends_with('\t') {
+                    out.pop();
+                }
+                out.push('\n');
+            }
+            "/w:p" | "w:p" => {
+                let text = paragraph.trim_end();
+                match heading {
+                    Some(level) if !text.is_empty() => {
+                        if !out.is_empty() && !out.ends_with("\n\n") {
+                            out.push('\n');
+                        }
+                        out.push_str(text);
+                        out.push('\n');
+                        if level <= 2 {
+                            let rule = if level == 1 { '═' } else { '─' };
+                            out.extend(std::iter::repeat_n(rule, text.chars().count().min(60)));
+                            out.push('\n');
+                        }
+                    }
+                    _ => {
+                        out.push_str(text);
+                        out.push('\n');
+                    }
+                }
+                paragraph.clear();
+                heading = None;
+                if out.len() > LIMIT {
+                    out.push_str("\n…");
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
 pub(crate) async fn preview(data: Vec<u8>, media: &str, name: &str) -> Result<Preview> {
     let normalized = media
         .split(';')
@@ -79,12 +240,21 @@ pub(crate) async fn preview(data: Vec<u8>, media: &str, name: &str) -> Result<Pr
         })
         .await;
     }
+    if declared_docx(media, name) {
+        if data.len() > 16 * 1024 * 1024 {
+            return Err("This document is too large to preview. Download it to view locally.".into());
+        }
+        return tokio::task::spawn_blocking(move || docx_text(&data))
+            .await
+            .map_err(|e| e.to_string())?
+            .map(Preview::Text);
+    }
     if (media.starts_with("text/") || matches!(media, "application/json" | "application/xml"))
         && data.len() <= 1024 * 1024
     {
         return Ok(Preview::Text(String::from_utf8_lossy(&data).into_owned()));
     }
-    Ok(Preview::Text("Preview is available for PDF, images and text files. Download this file to view it in a local application.".into()))
+    Ok(Preview::Text("Preview is available for PDF, Word documents, images and text files. Download this file to view it in a local application.".into()))
 }
 
 /// Places a rendered PDF page among the document's sheets, which scroll as
@@ -166,6 +336,33 @@ pub(crate) async fn image_thumbnail(data: Vec<u8>) -> Result<(Vec<u8>, u32, u32)
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn word_documents_preview_as_paragraphs_with_headings() {
+        use std::io::Write;
+        let xml = r#"<?xml version="1.0"?><w:document><w:body>
+            <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Plan</w:t></w:r></w:p>
+            <w:p><w:r><w:t xml:space="preserve">Fish &amp; </w:t></w:r><w:r><w:t>chips</w:t></w:r><w:r><w:tab/><w:t>£5</w:t></w:r></w:p>
+            <w:p/>
+            <w:tbl><w:tr><w:tc><w:p><w:r><w:t>A</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>B</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+            </w:body></w:document>"#;
+        let mut buffer = std::io::Cursor::new(Vec::new());
+        let mut zip = zip::ZipWriter::new(&mut buffer);
+        zip.start_file(
+            "word/document.xml",
+            zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Deflated),
+        )
+        .unwrap();
+        zip.write_all(xml.as_bytes()).unwrap();
+        zip.finish().unwrap();
+        let text = super::docx_text(buffer.get_ref()).unwrap();
+        assert_eq!(text, "Plan\n════\nFish & chips\t£5\n\nA\tB\n");
+        assert!(super::declared_docx(super::DOCX_TYPE, "x"));
+        assert!(super::declared_docx("application/octet-stream", "Report.DOCX"));
+        assert!(!super::declared_docx("text/plain", "Report.docx"));
+        assert!(super::docx_text(b"not a zip").is_err());
+    }
+
     use super::*;
     // Tests that decode images share IMAGE_SLOT, so they take turns.
     static IMAGE_TESTS: std::sync::Mutex<()> = std::sync::Mutex::new(());

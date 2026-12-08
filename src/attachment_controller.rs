@@ -210,6 +210,7 @@ fn media_type(attachment: &flectar_mail_core::models::AttachmentMeta) -> String 
 
 fn previewable(name: &str, media: &str) -> bool {
     crate::document_preview::declared_pdf(media, name)
+        || crate::document_preview::declared_docx(media, name)
         || media.starts_with("image/")
         || media.starts_with("text/")
         || matches!(media, "application/json" | "application/xml")
