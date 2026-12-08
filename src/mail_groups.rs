@@ -60,8 +60,15 @@ impl MailGroupState {
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct DateGroup {
     key: String,
-    kind: &'static str,
+    /// What the section's header says: a named recent period, a month of
+    /// this year ("month-1" to "month-12"), or an earlier year's number.
+    kind: String,
 }
+
+const MONTH_KINDS: [&str; 12] = [
+    "month-1", "month-2", "month-3", "month-4", "month-5", "month-6", "month-7", "month-8",
+    "month-9", "month-10", "month-11", "month-12",
+];
 
 fn date_group(timestamp_ms: i64, now: DateTime<Local>) -> DateGroup {
     let Some(date) = DateTime::<Utc>::from_timestamp_millis(timestamp_ms)
@@ -70,7 +77,7 @@ fn date_group(timestamp_ms: i64, now: DateTime<Local>) -> DateGroup {
     else {
         return DateGroup {
             key: "unknown".into(),
-            kind: "unknown",
+            kind: "unknown".into(),
         };
     };
     let day = date.date_naive();
@@ -96,10 +103,19 @@ fn date_group(timestamp_ms: i64, now: DateTime<Local>) -> DateGroup {
         (format!("month:{}-{:02}", date.year(), date.month()), "this-month")
     } else if date.year() == previous_year && date.month() == previous_month {
         (format!("month:{}-{:02}", date.year(), date.month()), "last-month")
+    } else if date.year() == now.year() {
+        (
+            format!("month:{}-{:02}", date.year(), date.month()),
+            MONTH_KINDS[date.month0() as usize],
+        )
     } else {
-        (format!("month:{}-{:02}", date.year(), date.month()), "month")
+        // Earlier years get a section each, named by the year's number.
+        return DateGroup {
+            key: format!("year:{}", date.year()),
+            kind: date.year().to_string(),
+        };
     };
-    DateGroup { key, kind }
+    DateGroup { key, kind: kind.into() }
 }
 
 pub(super) fn mail_group_key(timestamp_ms: i64, now: DateTime<Local>) -> String {
@@ -135,9 +151,10 @@ pub(super) fn project_mail_list<M: std::borrow::Borrow<MailMessage>>(
     for (message, row) in messages.iter().zip(rows) {
         let message = std::borrow::Borrow::borrow(message);
         let group = date_group(message.date_ms, now);
-        // Only recent calendar sections are accordions. Older and undated
-        // mail stays visible as one flat run, regardless of collapse state.
-        if matches!(group.kind, "last-month" | "month" | "unknown") {
+        // Every dated section is an accordion: the recent periods, then
+        // this year's months, then a section per earlier year. Undated mail
+        // stays visible as one flat run, regardless of collapse state.
+        if group.kind == "unknown" {
             older_rows.push(row);
             continue;
         }
@@ -173,7 +190,7 @@ pub(super) fn project_mail_list<M: std::borrow::Borrow<MailMessage>>(
         entries.push(MailListEntry {
             is_header: true,
             group_key: group.key.clone().into(),
-            group_kind: group.kind.into(),
+            group_kind: group.kind.as_str().into(),
             group_count: i32::try_from(group_rows.len()).unwrap_or(i32::MAX),
             expanded: !collapsed,
             show_row: false,
@@ -321,10 +338,22 @@ mod tests {
         assert_eq!(date_group(local_day(2026, 1, 4).timestamp_millis(), now).kind, "yesterday");
         assert_eq!(date_group(local_day(2025, 12, 30).timestamp_millis(), now).kind, "last-week");
         assert_eq!(date_group(local_day(2025, 12, 20).timestamp_millis(), now).kind, "last-month");
-        assert_eq!(
-            date_group(local_day(2025, 11, 20).timestamp_millis(), now).key,
-            "month:2025-11"
-        );
+        // Earlier years get a section each.
+        let last_year = date_group(local_day(2025, 11, 20).timestamp_millis(), now);
+        assert_eq!(last_year.key, "year:2025");
+        assert_eq!(last_year.kind, "2025");
+    }
+
+    #[test]
+    fn this_years_older_mail_is_sectioned_by_month() {
+        let now = local_day(2026, 9, 30);
+        let march = date_group(local_day(2026, 3, 14).timestamp_millis(), now);
+        assert_eq!(march.key, "month:2026-03");
+        assert_eq!(march.kind, "month-3");
+        assert_eq!(date_group(local_day(2026, 8, 2).timestamp_millis(), now).kind, "last-month");
+        assert_eq!(date_group(local_day(2026, 1, 1).timestamp_millis(), now).kind, "month-1");
+        assert_eq!(date_group(local_day(2019, 6, 1).timestamp_millis(), now).key, "year:2019");
+        assert_eq!(date_group(0, now).kind, "unknown");
     }
 
     #[test]
@@ -463,12 +492,6 @@ mod tests {
             ListOrder::OldestFirst,
             now,
         );
-        // The older mail starts the list, without a section.
-        assert!(
-            entries[..2]
-                .iter()
-                .all(|entry| !entry.is_header && entry.group_key.is_empty())
-        );
         let sections = entries
             .iter()
             .filter(|entry| entry.is_header)
@@ -476,7 +499,15 @@ mod tests {
             .collect::<Vec<_>>();
         assert_eq!(
             sections,
-            ["this-month", "last-week", "this-week", "yesterday", "today"]
+            [
+                "month-7",
+                "last-month",
+                "this-month",
+                "last-week",
+                "this-week",
+                "yesterday",
+                "today"
+            ]
         );
         // The rows keep the list's order, which keyboard navigation follows.
         let shown = entries
@@ -493,7 +524,7 @@ mod tests {
     }
 
     #[test]
-    fn collapsing_all_recent_sections_keeps_older_mail_in_a_flat_tail() {
+    fn collapsing_every_dated_section_keeps_undated_mail_in_a_flat_tail() {
         let now = local_day(2026, 9, 30);
         let dates = [
             now.timestamp_millis(),
@@ -526,23 +557,22 @@ mod tests {
             project_mail_list(&messages, &rows, &groups, true, ListOrder::NewestFirst, now);
         assert_eq!(entries.len(), 8);
         assert!(
-            entries[..5]
+            entries[..7]
                 .iter()
                 .all(|entry| entry.is_header && !entry.expanded)
         );
-        for (index, entry) in entries[5..].iter().enumerate() {
-            assert!(!entry.is_header);
-            assert!(entry.show_row);
-            assert!(!entry.reveal_row);
-            assert!(entry.group_key.is_empty());
-            assert_eq!(entry.email.id, (index + 5) as i32);
-            assert_eq!(entry.email_index, (index + 5) as i32);
-        }
+        let undated = &entries[7];
+        assert!(!undated.is_header);
+        assert!(undated.show_row);
+        assert!(!undated.reveal_row);
+        assert!(undated.group_key.is_empty());
+        assert_eq!(undated.email.id, 7);
+        assert_eq!(undated.email_index, 7);
 
         groups.clear();
         let expanded =
             project_mail_list(&messages, &rows, &groups, true, ListOrder::NewestFirst, now);
-        assert_eq!(expanded.iter().filter(|entry| entry.is_header).count(), 5);
+        assert_eq!(expanded.iter().filter(|entry| entry.is_header).count(), 7);
         assert_eq!(
             expanded.iter().filter(|entry| !entry.is_header).count(),
             dates.len()

@@ -828,6 +828,20 @@ export component MailListPane inherits FocusScope {
         if kind == "last-week" { return @tr("Last week"); }
         if kind == "this-month" { return @tr("This month"); }
         if kind == "last-month" { return @tr("Last month"); }
+        // This year's earlier months, then each earlier year by its number.
+        if kind == "month-1" { return @tr("month on its own" => "January"); }
+        if kind == "month-2" { return @tr("month on its own" => "February"); }
+        if kind == "month-3" { return @tr("month on its own" => "March"); }
+        if kind == "month-4" { return @tr("month on its own" => "April"); }
+        if kind == "month-5" { return @tr("month on its own" => "May"); }
+        if kind == "month-6" { return @tr("month on its own" => "June"); }
+        if kind == "month-7" { return @tr("month on its own" => "July"); }
+        if kind == "month-8" { return @tr("month on its own" => "August"); }
+        if kind == "month-9" { return @tr("month on its own" => "September"); }
+        if kind == "month-10" { return @tr("month on its own" => "October"); }
+        if kind == "month-11" { return @tr("month on its own" => "November"); }
+        if kind == "month-12" { return @tr("month on its own" => "December"); }
+        if kind.is-float() { return kind; }
         return @tr("Earlier");
     }
 
