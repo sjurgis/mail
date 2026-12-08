@@ -339,6 +339,11 @@ export component WorkspaceSearchToolbar inherits Rectangle {
     in property <string> refresh-tooltip;
     in property <string> refresh-accessible-id;
     callback edited(string);
+    function clear-query() {
+        root.text = "";
+        root.edited("");
+        search-edit.focus();
+    }
     callback submitted(string);
     callback filter-selected(string);
     callback sort-selected(/* oldest first */ bool);
@@ -402,19 +407,43 @@ export component WorkspaceSearchToolbar inherits Rectangle {
             height: LayoutMetrics.medium-control-height;
             horizontal-stretch: 1;
 
-            search-edit := LineEdit {
+            // Esc in the field clears a query before anything else sees it.
+            search-keys := FocusScope {
                 width: parent.width;
                 height: parent.height;
-                outlined: false;
-                filled: true;
-                text <=> root.text;
-                placeholder-text: root.placeholder-text;
-                show-leading-icon: true;
-                leading-icon: @image-url("../icons/lucide/outline/search.svg");
-                leading-icon-color: AppTheme.secondary;
-                trailing-content-width: LayoutMetrics.medium-control-height;
-                edited(value) => { root.edited(value); }
-                accepted(value) => { root.submitted(value); }
+                focus-on-click: false;
+                key-pressed(event) => {
+                    if event.text == Key.Escape && root.text != "" {
+                        root.clear-query();
+                        return accept;
+                    }
+                    return reject;
+                }
+                search-edit := LineEdit {
+                    width: parent.width;
+                    height: parent.height;
+                    outlined: false;
+                    filled: true;
+                    text <=> root.text;
+                    placeholder-text: root.placeholder-text;
+                    show-leading-icon: true;
+                    leading-icon: @image-url("../icons/lucide/outline/search.svg");
+                    leading-icon-color: AppTheme.secondary;
+                    trailing-content-width: LayoutMetrics.medium-control-height * (root.text != "" ? 2 : 1);
+                    edited(value) => { root.edited(value); }
+                    accepted(value) => { root.submitted(value); }
+                }
+            }
+
+            if root.text != "" : ToolbarIconButton {
+                x: parent.width - 2 * LayoutMetrics.medium-control-height;
+                width: LayoutMetrics.medium-control-height;
+                height: LayoutMetrics.medium-control-height;
+                icon: @image-url("../icons/lucide/outline/x.svg");
+                icon-color: AppTheme.secondary;
+                hover-background: AppTheme.muted-control-bg;
+                tooltip-text: @tr("Clear search");
+                clicked => { root.clear-query(); }
             }
 
             ToolbarIconButton {
