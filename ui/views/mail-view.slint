@@ -263,6 +263,13 @@ export component MailView inherits FocusScope {
         keys: Shortcuts.settings;
         activated => { root.show-settings(); }
     }
+    // Zoom keys reach the message from the list too. The message's own
+    // bindings answer first while it has the focus; on a Mac the View menu
+    // takes these keys before either.
+    KeyBinding { keys: Shortcuts.zoom-in; enabled: root.has_selected; activated => { EmailReader.command("zoom-in"); } }
+    KeyBinding { keys: Shortcuts.zoom-in-alternate; enabled: root.has_selected; activated => { EmailReader.command("zoom-in"); } }
+    KeyBinding { keys: Shortcuts.zoom-out; enabled: root.has_selected; activated => { EmailReader.command("zoom-out"); } }
+    KeyBinding { keys: Shortcuts.zoom-reset; enabled: root.has_selected; activated => { EmailReader.command("zoom-reset"); } }
 
     init => {
         // A new mail view starts at the top; an earlier view's offset is stale.

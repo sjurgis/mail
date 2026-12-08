@@ -2568,6 +2568,27 @@ export component MailReadingPane inherits FocusScope {
                                 content-height: email-scroll.content-height;
                                 visible-height: email-scroll.visible-height;
                             }
+                            // A trackpad pinch zooms the message as Command-plus
+                            // and Command-minus do. It has no children, so every
+                            // other pointer event goes on to the message below.
+                            ScaleRotateGestureHandler {
+                                private property <float> start-zoom: 1;
+                                private property <int> sent-percent: 100;
+                                enabled: root.has_selected && EmailReader.available;
+                                started => {
+                                    self.start-zoom = EmailReader.zoom;
+                                    self.sent-percent = round(EmailReader.zoom * 100);
+                                }
+                                updated => {
+                                    // Each step lays the message out again, so
+                                    // small changes wait for the next one.
+                                    let percent = round(max(50, min(300, self.start-zoom * self.scale * 100)));
+                                    if abs(percent - self.sent-percent) >= 5 {
+                                        self.sent-percent = percent;
+                                        EmailReader.command("zoom-set:" + percent);
+                                    }
+                                }
+                            }
                         }
                         HorizontalLayout {
                             padding-left: root.page-padding;
