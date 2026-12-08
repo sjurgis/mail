@@ -2404,6 +2404,7 @@ impl CoreMailSource {
     pub async fn set_workspace_layout(&self, layout: &str) -> Result<(), String> {
         let layout = match layout {
             "minimal" => "minimal",
+            "stacked" => "stacked",
             _ => "default",
         };
         self.update_settings(move |settings| settings.workspace_layout = layout.to_owned())

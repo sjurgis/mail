@@ -398,7 +398,7 @@ fn restore_preferences(
         .get("workspaceLayout")
         .or_else(|| preferences.get("mailLayout"))
         .and_then(|value| value.as_str())
-        && matches!(layout, "default" | "minimal")
+        && matches!(layout, "default" | "minimal" | "stacked")
     {
         settings.workspace_layout = layout.to_owned();
     }

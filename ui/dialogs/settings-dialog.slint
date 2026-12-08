@@ -115,6 +115,8 @@ component SettingsPageTitle inherits Text {
 component WorkspaceLayoutChoice inherits FocusVisibleScope {
     in property <string> name;
     in property <bool> minimal: false;
+    // The message below the list instead of beside it.
+    in property <bool> stacked: false;
     in property <bool> selected: false;
     callback chosen;
 
@@ -139,8 +141,10 @@ component WorkspaceLayoutChoice inherits FocusVisibleScope {
             border-radius: LayoutMetrics.corner-base * 0.4; border-width: 1px; border-color: AppTheme.border;
             background: AppTheme.page-bg; clip: true;
             Rectangle { x: 0px; width: root.minimal ? 11px : 18px; height: parent.height; background: AppTheme.sidebar-tint; }
-            Rectangle { x: root.minimal ? 14px : 21px; y: 4px; width: root.minimal ? parent.width - 18px : 25px; height: parent.height - 8px; border-radius: LayoutMetrics.corner-base * 0.2; background: AppTheme.surface; }
-            if !root.minimal : Rectangle { x: 49px; y: 4px; width: parent.width - 53px; height: parent.height - 8px; border-radius: LayoutMetrics.corner-base * 0.2; background: AppTheme.surface; }
+            if !root.stacked : Rectangle { x: root.minimal ? 14px : 21px; y: 4px; width: root.minimal ? parent.width - 18px : 25px; height: parent.height - 8px; border-radius: LayoutMetrics.corner-base * 0.2; background: AppTheme.surface; }
+            if !root.minimal && !root.stacked : Rectangle { x: 49px; y: 4px; width: parent.width - 53px; height: parent.height - 8px; border-radius: LayoutMetrics.corner-base * 0.2; background: AppTheme.surface; }
+            if root.stacked : Rectangle { x: 21px; y: 4px; width: parent.width - 25px; height: 10px; border-radius: LayoutMetrics.corner-base * 0.2; background: AppTheme.surface; }
+            if root.stacked : Rectangle { x: 21px; y: 16px; width: parent.width - 25px; height: parent.height - 20px; border-radius: LayoutMetrics.corner-base * 0.2; background: AppTheme.surface; }
         }
         layout-name := Text {
             x: 8px; y: 47px; width: parent.width - 16px; height: max(17px, self.preferred-height);
@@ -1766,6 +1770,12 @@ export component SettingsDialog inherits Rectangle {
                                             name: @tr("Minimal"); minimal: true;
                                             selected: root.workspace_layout == "minimal";
                                             chosen => { root.workspace_layout = "minimal"; root.save_workspace_layout(root.workspace_layout); }
+                                        }
+                                        WorkspaceLayoutChoice {
+                                            horizontal-stretch: 1; min-width: 0px;
+                                            name: @tr("Message below"); stacked: true;
+                                            selected: root.workspace_layout == "stacked";
+                                            chosen => { root.workspace_layout = "stacked"; root.save_workspace_layout(root.workspace_layout); }
                                         }
                                     }
                                 }

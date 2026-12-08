@@ -1213,6 +1213,7 @@ fn show_preferences(
     app.set_workspace_layout(
         match settings.workspace_layout.as_str() {
             "minimal" => "minimal",
+            "stacked" => "stacked",
             _ => "default",
         }
         .into(),
