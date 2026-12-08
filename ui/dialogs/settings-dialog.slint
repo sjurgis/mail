@@ -1776,7 +1776,7 @@ export component SettingsDialog inherits Rectangle {
                                         spacing: 8px;
                                         WorkspaceLayoutChoice {
                                             horizontal-stretch: 1; min-width: 0px;
-                                            name: @tr("Default");
+                                            name: @tr("Message beside");
                                             selected: root.workspace_layout == "default";
                                             chosen => { root.workspace_layout = "default"; root.save_workspace_layout(root.workspace_layout); }
                                         }

@@ -2256,27 +2256,42 @@ export component AppWindow inherits Window {
             MenuItem {
                 title: @tr("Message Beside List");
                 checkable: true;
-                checked: root.workspace_layout == "default";
+                // Activating a checkable item flips its own check and drops
+                // any binding, so the check follows the layout explicitly.
+                property <string> layout: root.workspace_layout;
+                checked: self.layout == "default";
+                changed layout => { self.checked = self.layout == "default"; }
                 activated => {
                     root.workspace_layout = "default";
+                    self.checked = true;
                     root.save_workspace_layout(root.workspace_layout);
                 }
             }
             MenuItem {
                 title: @tr("Message Below List");
                 checkable: true;
-                checked: root.workspace_layout == "stacked";
+                // Activating a checkable item flips its own check and drops
+                // any binding, so the check follows the layout explicitly.
+                property <string> layout: root.workspace_layout;
+                checked: self.layout == "stacked";
+                changed layout => { self.checked = self.layout == "stacked"; }
                 activated => {
                     root.workspace_layout = "stacked";
+                    self.checked = true;
                     root.save_workspace_layout(root.workspace_layout);
                 }
             }
             MenuItem {
                 title: @tr("Message List Only");
                 checkable: true;
-                checked: root.workspace_layout == "minimal";
+                // Activating a checkable item flips its own check and drops
+                // any binding, so the check follows the layout explicitly.
+                property <string> layout: root.workspace_layout;
+                checked: self.layout == "minimal";
+                changed layout => { self.checked = self.layout == "minimal"; }
                 activated => {
                     root.workspace_layout = "minimal";
+                    self.checked = true;
                     root.save_workspace_layout(root.workspace_layout);
                 }
             }
