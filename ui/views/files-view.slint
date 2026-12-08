@@ -291,6 +291,15 @@ export component FilesView inherits Rectangle {
             FilesUi.command(action, value, scope);
         }
     }
+    private property <bool> keyboard-preview-pending: false;
+    // Rows are 82px tall; keep the chosen one inside the list's viewport.
+    function reveal-row(index: int) {
+        let top = index * 82px;
+        if top < -file-list.content-y { file-list.content-y = -top; }
+        else if top + 82px > -file-list.content-y + file-list.visible-height {
+            file-list.content-y = -(top + 82px - file-list.visible-height);
+        }
+    }
     function show(action: string, index: string) {
         root.showing-details = action == "details";
         FilesUi.command(action, index, "");
@@ -363,8 +372,33 @@ export component FilesView inherits Rectangle {
                 if FilesUi.dialog != "" { FilesUi.dialog = ""; return accept; }
                 if root.setup { root.setup = false; return accept; }
             }
+            // Arrow keys walk the list, and an open preview follows.
+            if (event.text == Key.UpArrow || event.text == Key.DownArrow) && root.list-visible && !root.setup
+                && FilesUi.dialog == "" && FilesUi.rows.length > 0 {
+                let next = event.text == Key.UpArrow
+                    ? max(0, FilesUi.selected - 1)
+                    : (FilesUi.selected < 0 ? 0 : min(FilesUi.rows.length - 1, FilesUi.selected + 1));
+                if next != FilesUi.selected {
+                    FilesUi.selected = next;
+                    root.reveal-row(next);
+                    if FilesUi.preview-open { root.keyboard-preview-pending = true; keyboard-preview.restart(); }
+                }
+                return accept;
+            }
             return reject;
         }
+    keyboard-preview := Timer {
+        interval: 120ms; running: false;
+        triggered => {
+            if FilesUi.busy { return; }
+            self.stop();
+            root.keyboard-preview-pending = false;
+            if FilesUi.preview-open && FilesUi.selected >= 0 && FilesUi.selected < FilesUi.rows.length {
+                let row = FilesUi.rows[FilesUi.selected];
+                root.show(row.directory || root.showing-details ? "details" : "preview", "" + FilesUi.selected);
+            }
+        }
+    }
     HorizontalBox {
         width: parent.width; height: parent.height;
         padding: 0px; spacing: 0px;
