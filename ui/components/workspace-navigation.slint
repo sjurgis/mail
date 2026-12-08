@@ -758,7 +758,12 @@ export component WindowTopBar inherits Rectangle {
     // The first tab stands 8px from the pill, about the pill's own inset from
     // the bar's edges; its foot curves out below the pill's end. Tabs start
     // and end on whole pixels, so their borders stay sharp.
-    private property <length> tabs-x: ((profile-pill.x + profile-pill.width) / 1px).ceil() * 1px + 8px;
+    private property <length> tabs-x: root.show-pill
+        ? ((profile-pill.x + profile-pill.width) / 1px).ceil() * 1px + 8px
+        : root.pill-x;
+    // "All accounts" tells nothing until there are profiles to switch
+    // between; Settings > Accounts creates the first one.
+    private property <bool> show-pill: root.profiles.length > 0;
     private property <length> trailing: WindowChrome.trailing-width + 8px;
     private property <int> count: TabsUi.rows.length;
     // Tabs share the room up to the new-tab button. In the integrated frame
@@ -808,6 +813,7 @@ export component WindowTopBar inherits Rectangle {
     }
 
     profile-pill := ProfileSwitcher {
+        visible: root.show-pill;
         x: root.pill-x;
         y: TabMetrics.middle(parent.height) - self.height / 2;
         profiles: root.profiles;

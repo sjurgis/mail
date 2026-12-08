@@ -207,9 +207,9 @@ export component MailSidebar inherits CollapsibleWorkspaceSidebar {
             }
         }
 
-        // A desktop sidebar stands in for the top bar's pill, which is always
-        // there, below the sidebar's main action.
-        if root.show-profiles && !root.touch-mode : SidebarProfileSwitcher {
+        // A desktop sidebar stands in for the top bar's pill, below the
+        // sidebar's main action, once there are profiles.
+        if root.show-profiles && !root.touch-mode && root.profiles.length > 0 : SidebarProfileSwitcher {
             width: parent.width;
             profiles: root.profiles;
             active: root.active-profile;
