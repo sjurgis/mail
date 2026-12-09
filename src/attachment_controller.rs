@@ -510,22 +510,23 @@ pub(crate) fn register(
         };
         let session = &session_for_delivery;
         while let Ok((revision, message, core, result)) = receiver.try_recv() {
-            if current.load(Ordering::SeqCst) != revision
-                || reader.global::<EmailReader>().get_message_id() != message
-            {
+            if current.load(Ordering::SeqCst) != revision {
                 continue;
             }
-
-            if !state
-                .borrow()
-                .core
-                .as_ref()
-                .is_some_and(|c| Arc::ptr_eq(&core, &c.file_core()))
-            {
-                continue;
-            }
-
             let ui = reader.global::<MailAttachments>();
+            // The latest request always ends its loading state, even when its
+            // message or profile has gone in the meantime.
+            if reader.global::<EmailReader>().get_message_id() != message
+                || !state
+                    .borrow()
+                    .core
+                    .as_ref()
+                    .is_some_and(|c| Arc::ptr_eq(&core, &c.file_core()))
+            {
+                ui.set_busy(false);
+                continue;
+            }
+
             ui.set_busy(false);
             match result {
                 Ok(Some(Preview::Pdf(data, page))) => {
@@ -744,10 +745,27 @@ pub(crate) fn register(
                                 .into(),
                         );
                     }
-                    let path = core
-                        .get_attachment(selected.id)
+                    // A file already on this device (the image the message
+                    // shows, say) opens at once; otherwise it is fetched, and
+                    // a fetch that never ends says so instead of spinning.
+                    let cached = if download {
+                        None
+                    } else {
+                        core.cached_attachment(selected.id).await.ok().flatten()
+                    };
+                    let path = match cached {
+                        Some(path) => path,
+                        None => tokio::time::timeout(
+                            std::time::Duration::from_secs(45),
+                            core.get_attachment(selected.id),
+                        )
                         .await
-                        .map_err(|e| e.to_string())?;
+                        .map_err(|_| {
+                            "The attachment is taking too long to download. Try again in a moment."
+                                .to_string()
+                        })?
+                        .map_err(|e| e.to_string())?,
+                    };
                     if download {
                         let dialog = crate::documents::download_dialog_for(&core).await;
                         documents

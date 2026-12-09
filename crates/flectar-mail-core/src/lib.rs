@@ -8082,6 +8082,38 @@ impl Core {
     /// Return a stable cached attachment path. Legacy messages extract from
     /// their raw MIME; selectively-cached messages download only the requested
     /// IMAP section through the priority reader.
+    /// A copy of an attachment already saved on this device, without any
+    /// network: its own cached file, or the same file (by name and size) from
+    /// another message in its conversation, such as the image a reply quotes.
+    pub async fn cached_attachment(&self, attachment_id: i64) -> Result<Option<String>> {
+        let paths = self
+            .db
+            .read(move |conn| {
+                let mut stmt = conn.prepare(
+                    "SELECT a2.file_path FROM attachments a1
+                       JOIN messages m1 ON m1.id = a1.message_id
+                       JOIN attachments a2 ON a2.id = a1.id
+                         OR (a2.filename = a1.filename AND a2.size = a1.size)
+                       JOIN messages m2 ON m2.id = a2.message_id
+                      WHERE a1.id = ?1 AND a2.file_path IS NOT NULL
+                        AND (a2.id = a1.id OR m2.thread_id = m1.thread_id)
+                      ORDER BY a2.id = a1.id DESC
+                      LIMIT 4",
+                )?;
+                let rows = stmt
+                    .query_map(rusqlite::params![attachment_id], |r| r.get::<_, String>(0))?
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                Ok(rows)
+            })
+            .await?;
+        for path in paths {
+            if tokio::fs::metadata(&path).await.is_ok_and(|meta| meta.is_file()) {
+                return Ok(Some(path));
+            }
+        }
+        Ok(None)
+    }
+
     pub async fn get_attachment(&self, attachment_id: i64) -> Result<String> {
         let fetch_lock = {
             let mut locks = self.attachment_locks.lock().await;
