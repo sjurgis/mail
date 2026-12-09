@@ -2077,6 +2077,9 @@ async fn run_cycle(
         Some(roles::SENT) => 1,
         Some(roles::DRAFTS) => 2,
         Some(roles::ARCHIVE) => 3,
+        // Gmail's All Mail repeats every other folder: those go first, so
+        // its copies are matched to them, not stored again.
+        Some(roles::ALL) => 5,
         _ => 4,
     });
 
@@ -2161,8 +2164,9 @@ async fn run_cycle(
         if folder.role.as_deref() == Some(roles::INBOX) {
             continue;
         }
-        // A special-use \All mailbox repeats messages stored in other folders.
-        if folder.role.as_deref() == Some(roles::ALL) {
+        // A special-use \All mailbox repeats messages stored in other
+        // folders; Gmail's holds archived mail no other folder has.
+        if super::folder_map::skips_all_mail(&folder.path, folder.role.as_deref()) {
             continue;
         }
         // An opened folder left out of sync is brought up to date in full.
@@ -2323,7 +2327,9 @@ async fn report_folders(
     }
     let mut reported = HashMap::new();
     for folder in folders {
-        if matches!(folder.role.as_deref(), Some(roles::INBOX | roles::ALL)) {
+        if folder.role.as_deref() == Some(roles::INBOX)
+            || super::folder_map::skips_all_mail(&folder.path, folder.role.as_deref())
+        {
             continue;
         }
         match imap::status(session, &folder.path).await {
@@ -2958,11 +2964,14 @@ async fn run_history_backfill(
                 Some(roles::SENT) => 1,
                 Some(roles::DRAFTS) => 2,
                 Some(roles::ARCHIVE) => 3,
+                Some(roles::ALL) => 5,
                 _ => 4,
             });
 
             for folder in ordered {
-                if folder.role.as_deref() == Some(roles::ALL) || refused.contains(&folder.id) {
+                if super::folder_map::skips_all_mail(&folder.path, folder.role.as_deref())
+                    || refused.contains(&folder.id)
+                {
                     continue;
                 }
                 if folder.backfill_cursor.is_some() && folder.backfill_done {
@@ -3089,7 +3098,10 @@ async fn settle_unlinked_mail(
         .await?;
     let synced = folders
         .iter()
-        .filter(|folder| folder.selectable && folder.role.as_deref() != Some(roles::ALL))
+        .filter(|folder| {
+            folder.selectable
+                && !super::folder_map::skips_all_mail(&folder.path, folder.role.as_deref())
+        })
         .collect::<Vec<_>>();
     // Until the server's folders are known, such as right after a switch from
     // JMAP, nothing could have been matched.
@@ -3566,7 +3578,17 @@ async fn store_headers(
                              WHERE a.message_id=?1 AND a.kind='send' AND a.state='inflight' AND m.is_draft=1)",
                             [existing.id], |r| r.get::<_, bool>(0),
                         )?;
-                    if (existing.uid.is_none() || sending)
+                    // Gmail's All Mail syncs after the folders it repeats:
+                    // a message it stored first, such as one that arrived
+                    // between the two, belongs in the folder found now.
+                    let only_in_all_mail = folder_role.as_deref() != Some(roles::ALL)
+                        && existing.folder_id.is_some_and(|id| id != folder_id)
+                        && tx.query_row(
+                            "SELECT EXISTS(SELECT 1 FROM folders WHERE id=?1 AND role=?2)",
+                            rusqlite::params![existing.folder_id, roles::ALL],
+                            |r| r.get::<_, bool>(0),
+                        )?;
+                    if (existing.uid.is_none() || sending || only_in_all_mail)
                         && !repo::actions::has_active_move_from(&tx, existing.id, folder_id)?
                     {
                         repo::messages::set_uid_and_folder(
@@ -4624,7 +4646,7 @@ async fn drain_missing_bodies(
 
         let mut chunks: VecDeque<BodyChunk> = VecDeque::new();
         for folder in ordered {
-            if folder.role.as_deref() == Some(roles::ALL) {
+            if super::folder_map::skips_all_mail(&folder.path, folder.role.as_deref()) {
                 continue;
             }
             if exhausted.contains(&folder.id) {

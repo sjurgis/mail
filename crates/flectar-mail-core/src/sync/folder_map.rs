@@ -71,6 +71,20 @@ pub fn detect_role(folder: &RemoteFolder) -> Option<&'static str> {
     }
 }
 
+/// A special-use \\All mailbox repeats the mail of the other folders, so
+/// it is left out of sync, except Gmail's All Mail: mail archived on Gmail
+/// has no other folder, and only All Mail holds it.
+pub fn skips_all_mail(path: &str, role: Option<&str>) -> bool {
+    role == Some(roles::ALL) && !gmail_all_mail(path)
+}
+
+/// Gmail's All Mail, which it names "[Gmail]/All Mail" or, in some
+/// countries, "[Google Mail]/All Mail" (or a translation of the last part).
+pub fn gmail_all_mail(path: &str) -> bool {
+    let path = path.to_lowercase();
+    path.starts_with("[gmail]/") || path.starts_with("[google mail]/")
+}
+
 /// Should this folder be synced at all?
 pub fn should_sync(folder: &RemoteFolder, role: Option<&str>) -> bool {
     if folder
@@ -204,6 +218,19 @@ mod tests {
                 .map(|attribute| (*attribute).into())
                 .collect(),
         }
+    }
+
+    #[test]
+    fn only_gmails_all_mail_syncs_of_the_all_mailboxes() {
+        assert!(!skips_all_mail("[Gmail]/All Mail", Some(roles::ALL)));
+        assert!(!skips_all_mail(
+            "[Google Mail]/Alle Nachrichten",
+            Some(roles::ALL)
+        ));
+        assert!(skips_all_mail("All Mail", Some(roles::ALL)));
+        assert!(skips_all_mail("Virtual/All", Some(roles::ALL)));
+        assert!(!skips_all_mail("INBOX", Some(roles::INBOX)));
+        assert!(!skips_all_mail("[Gmail]/Sent Mail", Some(roles::SENT)));
     }
 
     #[test]

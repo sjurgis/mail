@@ -2286,7 +2286,9 @@ impl Core {
                             synced: always_synced
                                 || !config.settings.unsynced_folders.contains(&folder.path),
                             always_synced,
-                            syncable: per_folder && folder.selectable && role != Some(roles::ALL),
+                            syncable: per_folder
+                                && folder.selectable
+                                && !crate::sync::folder_map::skips_all_mail(&folder.path, role),
                         }
                     })
                     .collect::<Vec<_>>();
