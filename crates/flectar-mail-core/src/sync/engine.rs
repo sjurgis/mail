@@ -893,17 +893,58 @@ async fn fetch_attachment_bytes(
         .read(move |conn| repo::messages::get_row(conn, message_id))
         .await?
         .ok_or_else(|| CoreError::NotFound(format!("message {message_id}")))?;
-    let (folder_id, uid) = message
+    let folder_id = message
         .folder_id
-        .zip(message.uid)
         .ok_or_else(|| CoreError::NotFound("remote attachment location".into()))?;
-    let folder = ctx
+    let mut folder = ctx
         .db
         .read(move |conn| repo::folders::get(conn, folder_id))
         .await?
         .ok_or_else(|| CoreError::NotFound(format!("folder {folder_id}")))?;
-    select_folder_for_remote_read(ctx, session, &folder).await?;
-    if !remote_location_is_current(ctx, message_id, folder_id, uid).await? {
+    // A folder this device never synced, such as Gmail's All Mail that an
+    // archive moves mail to, has no UIDVALIDITY yet. The first SELECT records
+    // it (and reports the change); the read goes on under it.
+    if let Err(error) = select_folder_for_remote_read(ctx, session, &folder).await {
+        if folder.uidvalidity.is_some() {
+            return Err(error);
+        }
+        folder = ctx
+            .db
+            .read(move |conn| repo::folders::get(conn, folder_id))
+            .await?
+            .ok_or_else(|| CoreError::NotFound(format!("folder {folder_id}")))?;
+        select_folder_for_remote_read(ctx, session, &folder).await?;
+    }
+    // A move leaves the message's UID in its new folder unknown until that
+    // folder syncs (COPYUID isn't read), and a folder that never syncs never
+    // learns it. Find the message there by Message-ID, as queued actions do,
+    // and keep the UID for next time.
+    let uid = match message.uid {
+        Some(uid) => uid,
+        None => {
+            let uid = crate::queue::uid_by_message_id(session, message.message_id.as_deref())
+                .await?
+                .ok_or_else(|| CoreError::NotFound("remote attachment location".into()))?
+                as i64;
+            let current = ctx
+                .db
+                .read(move |conn| repo::messages::get_row(conn, message_id))
+                .await?;
+            if current.is_some_and(|row| row.folder_id == Some(folder_id) && row.uid.is_none()) {
+                // Another row holding this UID (a copy synced meanwhile)
+                // keeps it; this read still goes ahead.
+                let _ = ctx
+                    .db
+                    .write(move |conn| {
+                        repo::messages::set_uid_and_folder(conn, message_id, folder_id, Some(uid))
+                    })
+                    .await;
+            }
+            uid
+        }
+    };
+    if message.uid.is_some() && !remote_location_is_current(ctx, message_id, folder_id, uid).await?
+    {
         return Err(CoreError::NotFound(
             "remote attachment location changed while fetching".into(),
         ));
