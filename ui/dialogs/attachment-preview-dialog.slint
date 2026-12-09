@@ -14,6 +14,20 @@ export component AttachmentPreviewDialog inherits Rectangle {
     changed visible => { if root.visible { keys.focus(); } }
     // A click on the backdrop, outside the panel, closes the preview.
     TouchArea { clicked => { MailAttachments.command("close", ""); } }
+    private property <int> rows: MailAttachments.rows.length;
+    private property <length> overscroll: 0px;
+    private property <length> step-threshold: 220px;
+    private property <bool> stepped: false;
+    function step-attachment(direction: int) {
+        root.overscroll = 0px;
+        root.stepped = true;
+        step-cooldown.restart();
+        MailAttachments.command("step", "" + direction);
+        keys.focus();
+    }
+    // A flick's momentum doesn't carry on into the file after next.
+    step-cooldown := Timer { interval: 700ms; running: false; triggered => { self.stop(); root.stepped = false; root.overscroll = 0px; } }
+    overscroll-idle := Timer { interval: 400ms; running: false; triggered => { self.stop(); root.overscroll = 0px; } }
     // The desktop panel stays below integrated window controls.
     private property <length> controls-inset: WindowChrome.controls-visible && !root.compact ? WindowChrome.band-height : 0px;
     panel := Rectangle {
@@ -22,11 +36,28 @@ export component AttachmentPreviewDialog inherits Rectangle {
         width: root.compact ? parent.width : min(1000px, parent.width - 48px);
         height: root.compact ? parent.height : parent.height - root.controls-inset - 48px;
         background: AppTheme.surface; border-radius: root.compact ? 0px : LayoutMetrics.corner-base * 1.2;
-        // Clicks inside the panel stay with it.
-        TouchArea {}
+        // Clicks inside the panel stay with it. Wheel and trackpad scrolls
+        // reach it only once the preview can't scroll any further, so
+        // scrolling on past the end (or start) of a file, or over a file
+        // that doesn't scroll, moves to the next (or previous) attachment.
+        TouchArea {
+            scroll-event(event) => {
+                let delta = event.delta-y != 0px ? event.delta-y : event.delta-x;
+                if delta == 0px || root.rows < 2 { return reject; }
+                if root.stepped || MailAttachments.busy { return accept; }
+                if root.overscroll != 0px && (delta > 0px) != (root.overscroll > 0px) { root.overscroll = 0px; }
+                root.overscroll += delta;
+                overscroll-idle.restart();
+                if root.overscroll <= -root.step-threshold { root.step-attachment(1); }
+                else if root.overscroll >= root.step-threshold { root.step-attachment(-1); }
+                return accept;
+            }
+        }
         keys := FocusScope {
             key-pressed(event) => {
                 if event.text == Key.Escape { MailAttachments.command("close", ""); return accept; }
+                if event.text == Key.RightArrow && root.rows > 1 { root.step-attachment(1); return accept; }
+                if event.text == Key.LeftArrow && root.rows > 1 { root.step-attachment(-1); return accept; }
                 return reject;
             }
             VerticalBox {
@@ -39,6 +70,8 @@ export component AttachmentPreviewDialog inherits Rectangle {
                         padding-left: max(StyleMetrics.layout-padding, header-clearance.leading);
                         padding-right: max(StyleMetrics.layout-padding, header-clearance.trailing);
                         Text { text: MailAttachments.name; color: AppTheme.heading; font-size: TypeScale.title; overflow: elide; horizontal-stretch: 1; }
+                        if root.rows > 1 : ToolbarIconButton { compact: root.compact; icon: @image-url("../icons/lucide/outline/chevron-left.svg"); icon-color: AppTheme.secondary; tooltip-text: @tr("Previous attachment"); interactive: !MailAttachments.busy; clicked => { root.step-attachment(-1); } }
+                        if root.rows > 1 : ToolbarIconButton { compact: root.compact; icon: @image-url("../icons/lucide/outline/chevron-right.svg"); icon-color: AppTheme.secondary; tooltip-text: @tr("Next attachment"); interactive: !MailAttachments.busy; clicked => { root.step-attachment(1); } }
                         ToolbarIconButton { compact: root.compact; icon: @image-url("../icons/lucide/outline/download.svg"); icon-color: AppTheme.secondary; tooltip-text: @tr("Download"); interactive: !MailAttachments.busy; clicked => { MailAttachments.command("download-current", ""); } }
                         ToolbarIconButton { compact: root.compact; icon: @image-url("../icons/lucide/outline/x.svg"); icon-color: AppTheme.secondary; tooltip-text: @tr("Close"); clicked => { MailAttachments.command("close", ""); } }
                     }

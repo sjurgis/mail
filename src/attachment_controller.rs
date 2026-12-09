@@ -613,6 +613,31 @@ pub(crate) fn register(
                 close(&ui, &generation, &session);
                 return;
             }
+            // The next or previous file of the message that can be previewed.
+            if action == "step" {
+                let Some(current) = session.borrow().selected.as_ref().map(|s| s.id) else {
+                    return;
+                };
+                let rows = ui.get_rows();
+                let files = (0..rows.row_count())
+                    .filter_map(|index| rows.row_data(index))
+                    .filter_map(|row| Some((row.id.parse::<i64>().ok()?, row.previewable)))
+                    .collect::<Vec<_>>();
+                let Some(at) = files.iter().position(|(id, _)| *id == current) else {
+                    return;
+                };
+                let next = if value.as_str() == "-1" {
+                    files[..at].iter().rev().find(|(_, previewable)| *previewable)
+                } else {
+                    files[at + 1..].iter().find(|(_, previewable)| *previewable)
+                };
+                if let Some((id, _)) = next
+                    && !ui.get_busy()
+                {
+                    ui.invoke_command("preview".into(), id.to_string().into());
+                }
+                return;
+            }
             let Some(core) = state.borrow().core.as_ref().map(|core| core.file_core()) else {
                 return;
             };
