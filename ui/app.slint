@@ -1567,7 +1567,7 @@ export component AppWindow inherits Window {
             root.settings-shown();
         } else {
             ThemeDraft.revert();
-            PanelDraft.revert();
+            PanelDraft.flush();
             root.account_form_open = false;
             root.account_password = "";
             root.smtp_password = "";
@@ -2406,12 +2406,12 @@ export component AppWindow inherits Window {
             width: LayoutMetrics.product-rail-width;
             height: parent.height;
             active-view <=> root.active_view;
-            background-color: root.sidebar-bg;
-            divider-color: root.border;
-            accent-color: root.accent;
-            accent-background: root.accent-soft;
-            title-color: root.title-color;
-            muted-color: root.muted-text;
+            background-color: AppTheme.rail-ink.bg;
+            divider-color: AppTheme.panels-on ? AppTheme.panel-divider : root.border;
+            accent-color: AppTheme.rail-ink.accent;
+            accent-background: AppTheme.rail-ink.accent-soft;
+            title-color: AppTheme.rail-ink.title;
+            muted-color: AppTheme.rail-ink.muted;
             open-settings => { root.toggle-settings(); }
             select-view(view) => { root.active_view = view; }
         }
@@ -3686,15 +3686,17 @@ export component AppWindow inherits Window {
         live-title: root.active_view != "mail" ? ""
             : root.has_selected && ReaderUi.selected_subject != "" ? ReaderUi.selected_subject
             : root.display_scope_title;
-        background-color: root.tab-strip-bg;
+        background-color: AppTheme.tabs-ink.bg;
         // The active tab opens into what lies under the strip: the raised
-        // surface across Settings, the plain one across every workspace.
-        active-tab-background: root.settings-open ? root.surface-raised : root.surface;
-        hover-background: AppTheme.sidebar-tint.mix(AppTheme.title, 0.90);
-        divider-color: root.border;
-        title-color: root.title-color;
-        text-color: root.secondary-text;
-        accent-color: root.accent;
+        // surface across Settings, the plain one across every workspace. A
+        // colour theme keeps it in the strip's own colors, a shade lighter.
+        active-tab-background: AppTheme.panels-on ? AppTheme.tabs-ink.selected
+            : root.settings-open ? root.surface-raised : root.surface;
+        hover-background: AppTheme.tabs-ink.hover;
+        divider-color: AppTheme.panels-on ? AppTheme.panel-divider : root.border;
+        title-color: AppTheme.tabs-ink.title;
+        text-color: AppTheme.tabs-ink.secondary;
+        accent-color: AppTheme.tabs-ink.accent;
         profiles: root.mail_profiles;
         active-profile: root.active_mail_profile;
         account-count: root.connected_accounts.length;
@@ -3737,8 +3739,8 @@ export component AppWindow inherits Window {
         height: WindowChrome.band-height;
         z: 50000;
         maximized: root.maximized;
-        foreground: root.title-color;
-        background-color: root.top-bar ? root.tab-strip-bg : AppTheme.surface;
+        foreground: root.top-bar ? AppTheme.tabs-ink.title : root.title-color;
+        background-color: root.top-bar ? AppTheme.tabs-ink.bg : AppTheme.surface;
     }
 
     if root.client-frame : Rectangle {

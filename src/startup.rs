@@ -13,7 +13,7 @@ use crate::{
     mail_scope::Scope,
     mail_view_model::{refresh_list_metadata, refresh_rows_only},
     startup_metrics::StartupMetrics,
-    theme::stored_color,
+    theme::{parse_hex_color, stored_color},
     ui_dispatch::UiWake,
 };
 use flectar_mail_core::{
@@ -1121,8 +1121,21 @@ pub(crate) fn apply_theme(app: &AppWindow, settings: &Settings) {
     theme.set_panel_reading(stored_color(&panels.reading_pane, "#FBEDD8"));
     theme.set_panel_card(stored_color(&panels.message_card, "#F9EBD6"));
     theme.set_panel_accent(stored_color(&panels.accent, "#B4491F"));
-    app.global::<PanelDraft>()
-        .set_name(settings.panel_theme_name.as_str().into());
+    let sidebar = stored_color(&panels.sidebar, "#5A2407");
+    let header = stored_color(&panels.header, "#533424");
+    theme.set_panel_rail(parse_hex_color(&panels.rail).unwrap_or(sidebar));
+    theme.set_panel_tabs(parse_hex_color(&panels.tab_bar).unwrap_or(header));
+    let name = settings.panel_theme_name.as_str();
+    let base = name.strip_prefix("custom:").unwrap_or(name);
+    let draft = app.global::<PanelDraft>();
+    draft.set_name(name.into());
+    draft.set_base(
+        match base {
+            "dark" | "light" | "ocean" | "forest" | "midnight" => base,
+            _ => "terracotta",
+        }
+        .into(),
+    );
 }
 
 #[cfg(test)]

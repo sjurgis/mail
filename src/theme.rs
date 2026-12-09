@@ -71,6 +71,8 @@ where
     to.set_panel_reading(from.get_panel_reading());
     to.set_panel_card(from.get_panel_card());
     to.set_panel_accent(from.get_panel_accent());
+    to.set_panel_rail(from.get_panel_rail());
+    to.set_panel_tabs(from.get_panel_tabs());
     AppIcon::get(window).set_variant(app.global::<AppIcon>().get_variant());
     LayoutMetrics::get(window).set_corners(app.global::<LayoutMetrics>().get_corners());
     let (from, to) = (app.global::<MotionSettings>(), MotionSettings::get(window));

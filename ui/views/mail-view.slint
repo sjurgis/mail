@@ -375,6 +375,7 @@ export component MailView inherits FocusScope {
                 body-color: AppTheme.sidebar-ink.body;
                 muted-color: AppTheme.sidebar-ink.muted;
                 secondary-color: AppTheme.sidebar-ink.secondary;
+                divider-color: AppTheme.panels-on ? AppTheme.panel-divider : AppTheme.border;
                 select-scope(scope) => { root.select_scope(scope); }
                 toggle-section(key, open) => { root.toggle_sidebar_section(key, open); }
                 toggle-folder(id, expanded) => { root.toggle_folder(id, expanded); }
@@ -486,7 +487,7 @@ export component MailView inherits FocusScope {
                     height: parent.height;
                     leading-width: root.effective-list-pane-width;
                     maximum-leading-width: root.list-pane-maximum-width;
-                    divider-color: root.border;
+                    divider-color: AppTheme.panels-on ? AppTheme.panel-divider : root.border;
                     active-color: root.accent;
                     accessibility-label: @tr("Message list width");
                     resizing(width) => { root.list-pane-width = width; }
@@ -617,6 +618,7 @@ export component MailView inherits FocusScope {
                 body-color: AppTheme.sidebar-ink.body;
                 muted-color: AppTheme.sidebar-ink.muted;
                 secondary-color: AppTheme.sidebar-ink.secondary;
+                divider-color: AppTheme.panels-on ? AppTheme.panel-divider : AppTheme.border;
                 select-scope(scope) => {
                     root.select_scope(scope);
                     root.compact-page = "list";
@@ -855,6 +857,7 @@ export component MailView inherits FocusScope {
                 body-color: AppTheme.sidebar-ink.body;
                 muted-color: AppTheme.sidebar-ink.muted;
                 secondary-color: AppTheme.sidebar-ink.secondary;
+                divider-color: AppTheme.panels-on ? AppTheme.panel-divider : AppTheme.border;
                 select-scope(scope) => {
                     root.select_scope(scope);
                     root.folders-open = false;

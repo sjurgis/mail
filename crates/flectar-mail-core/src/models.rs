@@ -3071,6 +3071,11 @@ pub struct PanelTheme {
     pub reading_pane: String,
     pub message_card: String,
     pub accent: String,
+    /// The product rail; empty in themes saved before it had its own color,
+    /// which then take the sidebar's.
+    pub rail: String,
+    /// The tab strip; empty takes the header's.
+    pub tab_bar: String,
 }
 
 impl Default for PanelTheme {
@@ -3084,6 +3089,8 @@ impl Default for PanelTheme {
             reading_pane: "#FBEDD8".into(),
             message_card: "#F9EBD6".into(),
             accent: "#B4491F".into(),
+            rail: "#5A2407".into(),
+            tab_bar: "#533424".into(),
         }
     }
 }
@@ -3561,7 +3568,8 @@ pub struct Settings {
     #[serde(default)]
     pub custom_theme: CustomTheme,
     /// With `theme_preset` "panels": which colour theme is chosen, by id
-    /// ("terracotta", "dark", ...), or "custom" once its colours were edited.
+    /// ("terracotta", "dark", ...), or "custom:<id>" once the colours of
+    /// preset <id> were edited.
     #[serde(default)]
     pub panel_theme_name: String,
     #[serde(default)]

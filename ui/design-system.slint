@@ -240,7 +240,15 @@ export global AppTheme {
     in-out property <color> panel-reading: #fbedd8;
     in-out property <color> panel-card: #f9ebd6;
     in-out property <color> panel-accent: #b4491f;
+    // The product rail and the tab strip; each preset starts them at its
+    // sidebar and header colors.
+    in-out property <color> panel-rail: #5a2407;
+    in-out property <color> panel-tabs: #533424;
     private property <bool> panels: preset == "panels";
+    out property <bool> panels-on: panels;
+    // The line between panes in a colour theme: a shade darker than the
+    // darker of the sidebar and the list, so it doesn't show as a light seam.
+    out property <color> panel-divider: (PanelMath.luminance(panel-sidebar) < PanelMath.luminance(panel-list) ? panel-sidebar : panel-list).mix(black, 0.82);
     // Set with WindowChrome.top-bar, while the tab strip spans the window.
     in property <bool> top-bar: false;
 
@@ -400,6 +408,14 @@ export global AppTheme {
         ? PanelMath.set(panel-list, panel-selected, panel-accent)
         : { bg: root.surface, title: root.title, heading: root.heading, body: root.body, secondary: root.secondary, muted: root.muted, faint: root.faint,
             border: root.border, border-subtle: root.border-subtle, control: root.control-bg, hover: root.muted-control-bg, selected: root.selected-row, accent: root.accent, accent-soft: root.accent-soft };
+    out property <PanelInk> rail-ink: panels
+        ? PanelMath.set(panel-rail, panel-rail.mix(PanelMath.ink(panel-rail), 0.84), panel-accent)
+        : { bg: root.sidebar-bg, title: root.title, heading: root.heading, body: root.body, secondary: root.secondary, muted: root.muted, faint: root.faint,
+            border: root.border, border-subtle: root.border-subtle, control: root.control-bg, hover: root.muted-control-bg, selected: root.accent-soft, accent: root.accent, accent-soft: root.accent-soft };
+    out property <PanelInk> tabs-ink: panels
+        ? PanelMath.set(panel-tabs, panel-tabs.mix(PanelMath.ink(panel-tabs), 0.8), panel-accent)
+        : { bg: root.sidebar-tint.mix(root.title, 0.94), title: root.title, heading: root.heading, body: root.body, secondary: root.secondary, muted: root.muted, faint: root.faint,
+            border: root.border, border-subtle: root.border-subtle, control: root.control-bg, hover: root.sidebar-tint.mix(root.title, 0.90), selected: root.surface, accent: root.accent, accent-soft: root.accent-soft };
     out property <PanelInk> header-ink: panels
         ? PanelMath.set(panel-header, panel-header.mix(PanelMath.ink(panel-header), 0.86), panel-accent)
         : { bg: root.surface, title: root.title, heading: root.heading, body: root.body, secondary: root.secondary, muted: root.muted, faint: root.faint,

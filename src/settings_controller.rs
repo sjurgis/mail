@@ -799,16 +799,15 @@ pub(super) fn register_settings_preference_callbacks(
             reading_pane: theme::color_to_hex(theme.get_panel_reading()),
             message_card: theme::color_to_hex(theme.get_panel_card()),
             accent: theme::color_to_hex(theme.get_panel_accent()),
+            rail: theme::color_to_hex(theme.get_panel_rail()),
+            tab_bar: theme::color_to_hex(theme.get_panel_tabs()),
         };
         let Some(core) = state_for_panels.borrow().core.clone() else {
             app.set_sync_status(UiMessage::plain("Colour theme updated for this session."));
             return false;
         };
         match runtime_for_panels.block_on(core.set_panel_theme(name.to_string(), panel_theme)) {
-            Ok(()) => {
-                app.set_sync_status(UiMessage::plain("Colour theme saved."));
-                true
-            }
+            Ok(()) => true,
             Err(error) => {
                 app.set_sync_status(UiMessage::detail(
                     "Could not save colour theme: {}",
