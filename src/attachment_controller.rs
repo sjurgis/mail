@@ -634,7 +634,18 @@ pub(crate) fn register(
                 if let Some((id, _)) = next
                     && !ui.get_busy()
                 {
-                    ui.invoke_command("preview".into(), id.to_string().into());
+                    // This runs inside the command callback, and Slint drops
+                    // a callback invoked from its own handler, so the preview
+                    // is asked for once this one returns.
+                    let host = host.clone();
+                    let id = id.to_string();
+                    slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+                        if let Some(reader) = host.upgrade() {
+                            reader
+                                .global::<MailAttachments>()
+                                .invoke_command("preview".into(), id.into());
+                        }
+                    });
                 }
                 return;
             }
