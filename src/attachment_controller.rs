@@ -791,16 +791,29 @@ pub(crate) fn register(
                     };
                     let path = match cached {
                         Some(path) => path,
-                        None => tokio::time::timeout(
-                            std::time::Duration::from_secs(45),
-                            core.get_attachment(selected.id),
-                        )
-                        .await
-                        .map_err(|_| {
-                            "The attachment is taking too long to download. Try again in a moment."
-                                .to_string()
-                        })?
-                        .map_err(|e| e.to_string())?,
+                        None => {
+                            let fetched = tokio::time::timeout(
+                                std::time::Duration::from_secs(45),
+                                core.get_attachment(selected.id),
+                            )
+                            .await
+                            .map_err(|_| {
+                                "The attachment is taking too long to download. Try again in a moment."
+                                    .to_string()
+                            })
+                            .and_then(|fetched| fetched.map_err(|e| e.to_string()));
+                            match fetched {
+                                Ok(path) => path,
+                                // The server can fail where this device
+                                // still holds the bytes: a copy saved while
+                                // the fetch ran (the message showing it
+                                // inline, say) or its twin in the thread.
+                                Err(error) => match core.cached_attachment(selected.id).await {
+                                    Ok(Some(path)) => path,
+                                    _ => return Err(error),
+                                },
+                            }
+                        }
                     };
                     if download {
                         let dialog = crate::documents::download_dialog_for(&core).await;

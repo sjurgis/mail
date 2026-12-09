@@ -195,6 +195,10 @@ fn document_xml_text(xml: &str) -> String {
     out
 }
 
+/// The largest picture an image preview decodes: 64 MP, such as a 48 MP
+/// phone photo, at four bytes a pixel.
+const MAX_PREVIEW_PIXELS: u64 = 64_000_000;
+
 pub(crate) async fn preview(data: Vec<u8>, media: &str, name: &str) -> Result<Preview> {
     let normalized = media
         .split(';')
@@ -220,13 +224,29 @@ pub(crate) async fn preview(data: Vec<u8>, media: &str, name: &str) -> Result<Pr
             ));
         }
         return decode_image(move || {
+            // Phone photos run to 24 MP and more (an iPhone's 4284 × 5712
+            // decodes to 73 MB), past the 64 MB the decoder was allowed, so
+            // they failed as "could not decode". Bound the picture by its
+            // pixels instead; previews decode one at a time.
+            let (width, height) = image::ImageReader::new(std::io::Cursor::new(&data))
+                .with_guessed_format()
+                .map_err(|e| e.to_string())?
+                .into_dimensions()
+                .map_err(|_| {
+                    "Could not decode this image safely. Download it to view locally.".to_string()
+                })?;
+            if u64::from(width) * u64::from(height) > MAX_PREVIEW_PIXELS {
+                return Ok(Preview::Text(
+                    "This image is too large to preview. Download it to view locally.".into(),
+                ));
+            }
             let mut reader = image::ImageReader::new(std::io::Cursor::new(data))
                 .with_guessed_format()
                 .map_err(|e| e.to_string())?;
             let mut limits = image::Limits::default();
-            limits.max_image_width = Some(8192);
-            limits.max_image_height = Some(8192);
-            limits.max_alloc = Some(64 * 1024 * 1024);
+            limits.max_image_width = Some(16_384);
+            limits.max_image_height = Some(16_384);
+            limits.max_alloc = Some(MAX_PREVIEW_PIXELS * 4 + 16 * 1024 * 1024);
             reader.limits(limits);
             let image = reader
                 .decode()
@@ -437,6 +457,34 @@ mod tests {
                 Some("This file does not look like a PDF. Download it to view locally.")
             );
         });
+    }
+
+    #[test]
+    fn a_full_size_phone_photo_previews() {
+        let _turn = IMAGE_TESTS
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        // An iPhone portrait photo: 24.5 MP, over the old 64 MB decode cap.
+        let source = image::RgbImage::from_pixel(4284, 5712, image::Rgb([90, 140, 60]));
+        let mut encoded = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::ImageRgb8(source)
+            .write_to(&mut encoded, image::ImageFormat::Jpeg)
+            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let shown = runtime.block_on(preview(encoded.into_inner(), "image/jpeg", "IMG_5793.jpg"));
+        match shown {
+            Ok(Preview::Image(pixels, width, height)) => {
+                assert_eq!(height, 1400);
+                assert!((1049..=1051).contains(&width), "{width}");
+                assert_eq!(pixels.len(), (width * height * 4) as usize);
+            }
+            Ok(Preview::Text(text)) => panic!("{text}"),
+            Ok(Preview::Pdf(..)) => panic!("previewed as a PDF"),
+            Err(error) => panic!("{error}"),
+        }
     }
 
     #[test]
