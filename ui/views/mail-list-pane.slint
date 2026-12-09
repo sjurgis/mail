@@ -868,8 +868,10 @@ export component MailListPane inherits FocusScope {
 
                     Rectangle {
                         height: root.compact ? LayoutMetrics.compact-header-height : LayoutMetrics.desktop-mail-toolbar-height;
-                        background: root.surface;
+                        background: AppTheme.header-ink.bg;
                         search-toolbar := WorkspaceSearchToolbar {
+                            ink: AppTheme.header-ink.secondary;
+                            ink-hover: AppTheme.header-ink.hover;
                             x: root.compact ? LayoutMetrics.compact-inset : LayoutMetrics.content-inset;
                             y: (parent.height - self.height) / 2;
                             width: parent.width - 2 * self.x;

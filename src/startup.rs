@@ -1,7 +1,7 @@
 //! Background startup snapshot and coalesced core-event ingestion.
 
 use crate::{
-    AccountPresentationSettings, AccountRow, AppTheme, AppWindow, InboxState, InvitationSettings,
+    AccountPresentationSettings, AccountRow, AppTheme, AppWindow, InboxState, InvitationSettings, PanelDraft,
     MessageColors, PAGE_SIZE, SyncUi, Updates,
     account_controller::apply_connected_account_rows,
     avatar_initials,
@@ -1097,7 +1097,7 @@ pub(crate) fn apply_theme(app: &AppWindow, settings: &Settings) {
     let theme = app.global::<AppTheme>();
     theme.set_preset(
         match settings.theme_preset.as_str() {
-            "teal" | "green" | "purple" | "custom" => settings.theme_preset.as_str(),
+            "teal" | "green" | "purple" | "custom" | "panels" => settings.theme_preset.as_str(),
             _ => "default",
         }
         .into(),
@@ -1113,6 +1113,16 @@ pub(crate) fn apply_theme(app: &AppWindow, settings: &Settings) {
     theme.set_custom_dark_surface(stored_color(&custom.dark_surface, "#18191A"));
     theme.set_custom_dark_text(stored_color(&custom.dark_text, "#F3F3F2"));
     theme.set_custom_dark_border(stored_color(&custom.dark_border, "#3A3B3C"));
+    let panels = &settings.panel_theme;
+    theme.set_panel_sidebar(stored_color(&panels.sidebar, "#5A2407"));
+    theme.set_panel_list(stored_color(&panels.message_list, "#9A4F2C"));
+    theme.set_panel_selected(stored_color(&panels.selected_row, "#BE7D5E"));
+    theme.set_panel_header(stored_color(&panels.header, "#533424"));
+    theme.set_panel_reading(stored_color(&panels.reading_pane, "#FBEDD8"));
+    theme.set_panel_card(stored_color(&panels.message_card, "#F9EBD6"));
+    theme.set_panel_accent(stored_color(&panels.accent, "#B4491F"));
+    app.global::<PanelDraft>()
+        .set_name(settings.panel_theme_name.as_str().into());
 }
 
 #[cfg(test)]

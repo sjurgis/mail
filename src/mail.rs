@@ -2205,12 +2205,26 @@ impl CoreMailSource {
 
     pub async fn set_theme_preset(&self, preset: &str) -> Result<(), String> {
         let preset = match preset {
-            "teal" | "green" | "purple" | "custom" => preset,
+            "teal" | "green" | "purple" | "custom" | "panels" => preset,
             _ => "default",
         }
         .to_owned();
         self.update_settings(move |settings| settings.theme_preset = preset)
             .await
+    }
+
+    /// Chooses a colour theme for the mail window's panels.
+    pub async fn set_panel_theme(
+        &self,
+        name: String,
+        panel_theme: flectar_mail_core::models::PanelTheme,
+    ) -> Result<(), String> {
+        self.update_settings(move |settings| {
+            settings.theme_preset = "panels".into();
+            settings.panel_theme_name = name;
+            settings.panel_theme = panel_theme;
+        })
+        .await
     }
 
     /// Stores the directory desktop save dialogs open in. The path is not

@@ -64,6 +64,13 @@ where
     to.set_custom_dark_surface(from.get_custom_dark_surface());
     to.set_custom_dark_text(from.get_custom_dark_text());
     to.set_custom_dark_border(from.get_custom_dark_border());
+    to.set_panel_sidebar(from.get_panel_sidebar());
+    to.set_panel_list(from.get_panel_list());
+    to.set_panel_selected(from.get_panel_selected());
+    to.set_panel_header(from.get_panel_header());
+    to.set_panel_reading(from.get_panel_reading());
+    to.set_panel_card(from.get_panel_card());
+    to.set_panel_accent(from.get_panel_accent());
     AppIcon::get(window).set_variant(app.global::<AppIcon>().get_variant());
     LayoutMetrics::get(window).set_corners(app.global::<LayoutMetrics>().get_corners());
     let (from, to) = (app.global::<MotionSettings>(), MotionSettings::get(window));

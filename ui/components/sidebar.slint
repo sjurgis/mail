@@ -8,7 +8,7 @@ import { Button } from "button.slint";
 import { IconButton } from "controls.slint";
 import { ProfileSwitcher } from "profile-switcher.slint";
 import { CollapsibleWorkspaceSidebar } from "workspace-layout.slint";
-import { LayoutMetrics, MailIconPalette, MotionSettings } from "../design-system.slint";
+import { AppTheme, LayoutMetrics, MailIconPalette, MotionSettings } from "../design-system.slint";
 import { LocalMailUi } from "../local-mail.slint";
 import { SavedSearchUi } from "../saved-searches.slint";
 import { Updates } from "../updates.slint";
@@ -120,6 +120,8 @@ export component MailSidebar inherits CollapsibleWorkspaceSidebar {
     in property <color> title-color;
     in property <color> body-color;
     in property <color> muted-color;
+    // Group labels and other quiet text; a colour theme sets it with the rest.
+    in property <color> secondary-color: AppTheme.secondary;
     // Without the tab bar, the profile pill heads the sidebar once there
     // are profiles to choose from.
     in property <bool> show-profiles: false;
@@ -274,6 +276,7 @@ export component MailSidebar inherits CollapsibleWorkspaceSidebar {
                         width: parent.width;
                         first: true;
                         label: @tr("ALL ACCOUNTS");
+                        label-color: root.secondary-color;
                     }
 
                     if entry.kind == SidebarRowKind.unified-section: SidebarSectionHeader {
@@ -600,6 +603,7 @@ export component MailSidebar inherits CollapsibleWorkspaceSidebar {
                         y: 0px;
                         width: parent.width;
                         label: @tr("ACCOUNTS");
+                        label-color: root.secondary-color;
                         has-action: true;
                         action-tooltip: @tr("Add account");
                         action => { root.manage-accounts(); }

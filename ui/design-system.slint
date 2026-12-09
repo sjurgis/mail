@@ -150,6 +150,69 @@ export global ServiceIconPalette {
     out property <color> business: AppTheme.dark ? #2dd4bf : #0f766e;
 }
 
+// What one part of the window needs to read on its own background: the
+// text, border and hover colors that suit it.
+export struct PanelInk {
+    bg: color,
+    title: color,
+    heading: color,
+    body: color,
+    secondary: color,
+    muted: color,
+    faint: color,
+    border: color,
+    border-subtle: color,
+    control: color,
+    hover: color,
+    selected: color,
+    accent: color,
+    accent-soft: color,
+}
+
+// Colour themes paint the sidebar, message list, header and reading pane in
+// colors of their own. This picks readable text for each (WCAG contrast) so
+// the saved theme only stores backgrounds.
+export global PanelMath {
+    pure function channel(value: int) -> float {
+        let v = value / 255;
+        return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4);
+    }
+    public pure function luminance(c: color) -> float {
+        return 0.2126 * self.channel(c.red) + 0.7152 * self.channel(c.green) + 0.0722 * self.channel(c.blue);
+    }
+    public pure function contrast(a: color, b: color) -> float {
+        return (max(self.luminance(a), self.luminance(b)) + 0.05) / (min(self.luminance(a), self.luminance(b)) + 0.05);
+    }
+    // Light text on a dark background and the reverse, each tinted by the
+    // background so it sits well with it.
+    public pure function is-dark(bg: color) -> bool {
+        return self.contrast(white, bg) >= self.contrast(black, bg);
+    }
+    public pure function ink(bg: color) -> color {
+        return self.is-dark(bg) ? white.mix(bg, 0.92) : black.mix(bg, 0.9);
+    }
+    public pure function set(bg: color, selected: color, accent: color) -> PanelInk {
+        let t = self.ink(bg);
+        let a = self.contrast(accent, bg) >= 3.0 ? accent : accent.mix(t, 0.4);
+        return {
+            bg: bg,
+            title: t,
+            heading: t.mix(bg, 0.96),
+            body: t.mix(bg, 0.9),
+            secondary: t.mix(bg, 0.78),
+            muted: t.mix(bg, 0.68),
+            faint: t.mix(bg, 0.58),
+            border: bg.mix(t, 0.86),
+            border-subtle: bg.mix(t, 0.92),
+            control: bg.mix(t, 0.93),
+            hover: bg.mix(t, 0.88),
+            selected: selected,
+            accent: a,
+            accent-soft: a.mix(bg, 0.3),
+        };
+    }
+}
+
 // Application colors live here instead of being re-declared by every custom
 // button and view. Palette.color-scheme is set by each window's theme setting,
 // so all consumers update together when the user changes appearance.
@@ -168,6 +231,16 @@ export global AppTheme {
     in-out property <color> custom-dark-surface: #18191a;
     in-out property <color> custom-dark-text: #f3f3f2;
     in-out property <color> custom-dark-border: #3a3b3c;
+    // Colour themes (preset "panels"): the color of each part of the mail
+    // window. Terracotta is the first theme; Settings holds the rest.
+    in-out property <color> panel-sidebar: #5a2407;
+    in-out property <color> panel-list: #9a4f2c;
+    in-out property <color> panel-selected: #be7d5e;
+    in-out property <color> panel-header: #533424;
+    in-out property <color> panel-reading: #fbedd8;
+    in-out property <color> panel-card: #f9ebd6;
+    in-out property <color> panel-accent: #b4491f;
+    private property <bool> panels: preset == "panels";
     // Set with WindowChrome.top-bar, while the tab strip spans the window.
     in property <bool> top-bar: false;
 
@@ -182,43 +255,43 @@ export global AppTheme {
     // The rest of the semantic tokens are derived consistently, so adding a
     // component never expands the persisted theme schema.
     out property <color> light-primary: preset == "default" ? #0969da
-        : preset == "teal" ? #006b7a : preset == "green" ? #2f6f44
+        : panels ? panel-accent : preset == "teal" ? #006b7a : preset == "green" ? #2f6f44
         : preset == "purple" ? #78418a : custom-light-primary;
     out property <color> dark-primary: preset == "default" ? #0969da
-        : preset == "teal" ? #006b7a : preset == "green" ? #2f6f44
+        : panels ? panel-accent : preset == "teal" ? #006b7a : preset == "green" ? #2f6f44
         : preset == "purple" ? #78418a : custom-dark-primary;
     private property <color> themed-primary: dark ? dark-primary : light-primary;
-    private property <color> themed-page-bg: preset == "teal" ? (dark ? #0b1519 : #edf5f7)
+    private property <color> themed-page-bg: panels ? panel-reading : preset == "teal" ? (dark ? #0b1519 : #edf5f7)
         : preset == "green" ? (dark ? #101711 : #f1f5ef)
         : preset == "purple" ? (dark ? #171119 : #f6f1f7)
         : dark ? custom-dark-page-bg : custom-light-page-bg;
     // Both schemes are exposed for message appearance independent of the UI.
     out property <color> light-surface: preset == "default" ? #ffffff
-        : preset == "teal" ? #fbfefe : preset == "green" ? #fcfdfb
+        : panels ? panel-card : preset == "teal" ? #fbfefe : preset == "green" ? #fcfdfb
         : preset == "purple" ? #fdfbfe : custom-light-surface;
     out property <color> dark-surface: preset == "default" ? #18191a
-        : preset == "teal" ? #122026 : preset == "green" ? #182019
+        : panels ? panel-card : preset == "teal" ? #122026 : preset == "green" ? #182019
         : preset == "purple" ? #201722 : custom-dark-surface;
     out property <color> light-text: preset == "default" ? #202120
-        : preset == "teal" ? #173039 : preset == "green" ? #213026
+        : panels ? PanelMath.ink(panel-card) : preset == "teal" ? #173039 : preset == "green" ? #213026
         : preset == "purple" ? #332537 : custom-light-text;
     out property <color> dark-text: preset == "default" ? #f3f3f2
-        : preset == "teal" ? #e5f0f2 : preset == "green" ? #e9f0e6
+        : panels ? PanelMath.ink(panel-card) : preset == "teal" ? #e5f0f2 : preset == "green" ? #e9f0e6
         : preset == "purple" ? #f1e8f3 : custom-dark-text;
     private property <color> themed-surface: dark ? dark-surface : light-surface;
     private property <color> themed-text: dark ? dark-text : light-text;
-    private property <color> themed-border: preset == "teal" ? (dark ? #294047 : #c8dadd)
+    private property <color> themed-border: panels ? panel-reading.mix(PanelMath.ink(panel-reading), 0.86) : preset == "teal" ? (dark ? #294047 : #c8dadd)
         : preset == "green" ? (dark ? #344039 : #ccd8c8)
         : preset == "purple" ? (dark ? #46354a : #dfd0e2)
         : dark ? custom-dark-border : custom-light-border;
-    private property <color> themed-accent: dark
-        ? themed-primary.mix(white, 0.62)
-        : themed-primary;
+    private property <color> themed-accent: panels
+        ? (PanelMath.contrast(panel-accent, panel-card) >= 3.0 ? panel-accent : panel-accent.mix(PanelMath.ink(panel-card), 0.4))
+        : dark ? themed-primary.mix(white, 0.62) : themed-primary;
 
     out property <color> page-bg: preset == "default" ? (dark ? #111213 : #f2f2f0) : themed-page-bg;
     out property <color> surface: preset == "default" ? (dark ? #18191a : #ffffff) : themed-surface;
     out property <color> surface-raised: preset == "default" ? (dark ? #131415 : #fafaf8)
-        : themed-surface.mix(themed-page-bg, 0.72);
+        : panels ? panel-reading : themed-surface.mix(themed-page-bg, 0.72);
     // The sidebars' own tint, also a soft fill on the content.
     out property <color> sidebar-tint: preset == "default" ? (dark ? #151617 : #f0f0ee)
         : themed-page-bg.mix(themed-surface, 0.72);
@@ -316,6 +389,21 @@ export global AppTheme {
     // dialog's own scrim and the window backdrop share it, so they meet
     // without a seam.
     out property <color> scrim: #00000066;
+
+    // What the mail sidebar, message list and search header read on in a
+    // colour theme. Without one they are the app's usual colors.
+    out property <PanelInk> sidebar-ink: panels
+        ? PanelMath.set(panel-sidebar, panel-sidebar.mix(PanelMath.ink(panel-sidebar), 0.84), panel-accent)
+        : { bg: root.sidebar-bg, title: root.title, heading: root.heading, body: root.body, secondary: root.secondary, muted: root.muted, faint: root.faint,
+            border: root.border, border-subtle: root.border-subtle, control: root.control-bg, hover: root.muted-control-bg, selected: root.accent-soft, accent: root.accent, accent-soft: root.accent-soft };
+    out property <PanelInk> list-ink: panels
+        ? PanelMath.set(panel-list, panel-selected, panel-accent)
+        : { bg: root.surface, title: root.title, heading: root.heading, body: root.body, secondary: root.secondary, muted: root.muted, faint: root.faint,
+            border: root.border, border-subtle: root.border-subtle, control: root.control-bg, hover: root.muted-control-bg, selected: root.selected-row, accent: root.accent, accent-soft: root.accent-soft };
+    out property <PanelInk> header-ink: panels
+        ? PanelMath.set(panel-header, panel-header.mix(PanelMath.ink(panel-header), 0.86), panel-accent)
+        : { bg: root.surface, title: root.title, heading: root.heading, body: root.body, secondary: root.secondary, muted: root.muted, faint: root.faint,
+            border: root.border, border-subtle: root.border-subtle, control: root.control-bg, hover: root.muted-control-bg, selected: root.accent-soft, accent: root.accent, accent-soft: root.accent-soft };
 }
 
 export global ThemeUtilities {

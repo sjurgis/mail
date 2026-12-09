@@ -437,6 +437,124 @@ export global ThemeDraft {
     }
 }
 
+// A named colour theme for the mail window's panels (Settings → Appearance).
+export struct PanelPreset {
+    id: string,
+    name: string,
+    // The color scheme it is made for; choosing it switches to that scheme.
+    mode: string,
+    sidebar: color,
+    list: color,
+    selected: color,
+    header: color,
+    reading: color,
+    card: color,
+    accent: color,
+}
+
+export global PanelPresets {
+    out property <PanelPreset> terracotta: { id: "terracotta", name: @tr("Terracotta"), mode: "light", sidebar: #5a2407, list: #9a4f2c, selected: #be7d5e, header: #533424, reading: #fbedd8, card: #f9ebd6, accent: #b4491f };
+    out property <PanelPreset> dark: { id: "dark", name: @tr("Dark"), mode: "dark", sidebar: #151617, list: #18191a, selected: #2e2f30, header: #18191a, reading: #131415, card: #18191a, accent: #5ca3ff };
+    out property <PanelPreset> light: { id: "light", name: @tr("Light"), mode: "light", sidebar: #f0f0ee, list: #ffffff, selected: #e4e4e1, header: #ffffff, reading: #fafaf8, card: #ffffff, accent: #0969da };
+    out property <PanelPreset> ocean: { id: "ocean", name: @tr("Ocean"), mode: "light", sidebar: #0f2b40, list: #1d4a69, selected: #3a7099, header: #14354d, reading: #eef4f8, card: #f7fafc, accent: #1b6ca8 };
+    out property <PanelPreset> forest: { id: "forest", name: @tr("Forest"), mode: "light", sidebar: #1d3527, list: #2f5a43, selected: #4f8567, header: #25402f, reading: #f2f1e7, card: #f8f7ef, accent: #2f6f44 };
+    out property <PanelPreset> midnight: { id: "midnight", name: @tr("Midnight"), mode: "dark", sidebar: #0d1020, list: #161b30, selected: #2a3558, header: #10152a, reading: #0f1220, card: #171c30, accent: #7a9cff };
+}
+
+// Unsaved colour-theme changes, kept outside the editor like ThemeDraft so
+// closing Settings can discard them.
+export global PanelDraft {
+    // The saved theme's id, or "custom" once its colors were edited.
+    in-out property <string> name: "";
+    in-out property <bool> dirty: false;
+    in-out property <string> saved-name;
+    in-out property <color> saved-sidebar;
+    in-out property <color> saved-list;
+    in-out property <color> saved-selected;
+    in-out property <color> saved-header;
+    in-out property <color> saved-reading;
+    in-out property <color> saved-card;
+    in-out property <color> saved-accent;
+    callback save(string) -> bool;
+
+    public function begin() {
+        if !root.dirty {
+            root.saved-name = root.name;
+            root.saved-sidebar = AppTheme.panel-sidebar;
+            root.saved-list = AppTheme.panel-list;
+            root.saved-selected = AppTheme.panel-selected;
+            root.saved-header = AppTheme.panel-header;
+            root.saved-reading = AppTheme.panel-reading;
+            root.saved-card = AppTheme.panel-card;
+            root.saved-accent = AppTheme.panel-accent;
+            root.dirty = true;
+        }
+    }
+
+    public function revert() {
+        if root.dirty {
+            root.name = root.saved-name;
+            AppTheme.panel-sidebar = root.saved-sidebar;
+            AppTheme.panel-list = root.saved-list;
+            AppTheme.panel-selected = root.saved-selected;
+            AppTheme.panel-header = root.saved-header;
+            AppTheme.panel-reading = root.saved-reading;
+            AppTheme.panel-card = root.saved-card;
+            AppTheme.panel-accent = root.saved-accent;
+            root.dirty = false;
+        }
+    }
+}
+
+component PanelPresetCard inherits FocusVisibleScope {
+    in property <string> name;
+    in property <color> sidebar;
+    in property <color> list;
+    in property <color> reading;
+    in property <color> header;
+    in property <color> accent;
+    in property <bool> selected: false;
+    callback chosen;
+
+    height: 66px;
+    min-width: 0px;
+    focus-on-click: true;
+    accessible-role: radio-button;
+    accessible-label: root.name;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.chosen(); }
+    key-pressed(event) => {
+        if event.text == Key.Return || event.text == Key.Space { root.chosen(); return accept; }
+        reject
+    }
+
+    Rectangle {
+        border-radius: LayoutMetrics.corner-radius;
+        border-width: root.selected || root.focus-visible ? 2px : 1px;
+        border-color: root.selected || root.focus-visible ? AppTheme.accent : AppTheme.border;
+        background: hit.has-hover ? AppTheme.control-bg : AppTheme.surface;
+        // A miniature window: sidebar, list under a header, reading pane.
+        Rectangle {
+            x: 9px; y: 9px; width: parent.width - 18px; height: 30px;
+            border-radius: LayoutMetrics.corner-base * 0.5;
+            border-width: 1px; border-color: AppTheme.border; clip: true;
+            background: root.reading;
+            Rectangle { x: 0px; width: parent.width * 0.22; background: root.sidebar; }
+            Rectangle { x: parent.width * 0.22; width: parent.width * 0.3; background: root.list; }
+            Rectangle { x: parent.width * 0.22; width: parent.width * 0.3; height: 7px; background: root.header; }
+            Rectangle { x: parent.width - 15px; y: 9px; width: 8px; height: 8px; border-radius: 4px; background: root.accent; }
+        }
+        Text {
+            x: 6px; y: 42px; width: parent.width - 12px; height: 18px;
+            text: root.name;
+            color: root.selected ? AppTheme.accent : AppTheme.body;
+            font-size: TypeScale.caption; font-weight: root.selected ? 700 : 600;
+            horizontal-alignment: center; vertical-alignment: center; overflow: elide;
+        }
+        hit := TouchArea { clicked => { root.pointer-activated(); root.chosen(); } mouse-cursor: pointer; }
+    }
+}
+
 export component ThemeEditor inherits Rectangle {
     in property <bool> compact: false;
     in-out property <string> theme-mode: "system";
@@ -498,6 +616,7 @@ export component ThemeEditor inherits Rectangle {
 
     vertical-stretch: 0;
     height: max(
+        AppTheme.preset == "panels" ? (root.compact ? 1100px : 800px) :
         AppTheme.preset == "custom"
             ? (root.compact ? 970px : 690px)
             : (root.compact ? 420px : 272px),
@@ -506,6 +625,55 @@ export component ThemeEditor inherits Rectangle {
     border-width: 1px;
     border-color: AppTheme.border-subtle;
     background: AppTheme.surface;
+
+    private property <string> panel-token: "sidebar";
+    private property <color> panel-current: root.panel-token == "sidebar" ? AppTheme.panel-sidebar
+        : root.panel-token == "list" ? AppTheme.panel-list
+        : root.panel-token == "selected" ? AppTheme.panel-selected
+        : root.panel-token == "header" ? AppTheme.panel-header
+        : root.panel-token == "reading" ? AppTheme.panel-reading
+        : root.panel-token == "card" ? AppTheme.panel-card
+        : AppTheme.panel-accent;
+
+    function choose-panel-theme(p: PanelPreset) {
+        PanelDraft.dirty = false;
+        AppTheme.panel-sidebar = p.sidebar;
+        AppTheme.panel-list = p.list;
+        AppTheme.panel-selected = p.selected;
+        AppTheme.panel-header = p.header;
+        AppTheme.panel-reading = p.reading;
+        AppTheme.panel-card = p.card;
+        AppTheme.panel-accent = p.accent;
+        AppTheme.preset = "panels";
+        PanelDraft.name = p.id;
+        root.choose-mode(p.mode);
+        PanelDraft.save(p.id);
+    }
+
+    function choose-custom-panels() {
+        AppTheme.preset = "panels";
+        PanelDraft.dirty = false;
+        PanelDraft.name = "custom";
+        PanelDraft.save("custom");
+    }
+
+    function set-panel-color(value: color) {
+        PanelDraft.begin();
+        if root.panel-token == "sidebar" { AppTheme.panel-sidebar = value; }
+        else if root.panel-token == "list" { AppTheme.panel-list = value; }
+        else if root.panel-token == "selected" { AppTheme.panel-selected = value; }
+        else if root.panel-token == "header" { AppTheme.panel-header = value; }
+        else if root.panel-token == "reading" { AppTheme.panel-reading = value; }
+        else if root.panel-token == "card" { AppTheme.panel-card = value; }
+        else { AppTheme.panel-accent = value; }
+        PanelDraft.name = "custom";
+    }
+
+    function persist-panels() {
+        if PanelDraft.dirty {
+            if PanelDraft.save("custom") { PanelDraft.dirty = false; PanelDraft.name = "custom"; }
+        }
+    }
 
     function begin-edit() {
         ThemeDraft.begin();
@@ -523,6 +691,7 @@ export component ThemeEditor inherits Rectangle {
     }
 
     function choose-preset(preset: string) {
+        PanelDraft.revert();
         AppTheme.preset = preset;
         if preset == "custom" { root.editing-dark = AppTheme.dark; }
         root.save-preset(preset);
@@ -585,7 +754,7 @@ export component ThemeEditor inherits Rectangle {
         }
     }
 
-    discard-changes => { root.revert(); }
+    discard-changes => { root.revert(); PanelDraft.revert(); }
 
     editor-content := VerticalBox {
         padding-top: 16px;
@@ -610,6 +779,68 @@ export component ThemeEditor inherits Rectangle {
             ThemeModeCard { horizontal-stretch: 1; min-width: 0px; name: @tr("System"); mode: "system"; selected: root.theme-mode == "system"; chosen => { root.choose-mode("system"); } }
             ThemeModeCard { horizontal-stretch: 1; min-width: 0px; name: @tr("Dark"); mode: "dark"; selected: root.theme-mode == "dark"; chosen => { root.choose-mode("dark"); } }
             ThemeModeCard { horizontal-stretch: 1; min-width: 0px; name: @tr("Light"); mode: "light"; selected: root.theme-mode == "light"; chosen => { root.choose-mode("light"); } }
+        }
+
+        Rectangle { height: 1px; background: AppTheme.border-subtle; }
+        Text { height: max(18px, self.preferred-height); text: @tr("Colour themes"); color: AppTheme.secondary; font-size: TypeScale.caption; font-weight: 700; vertical-alignment: center; }
+        Text { text: @tr("Color the sidebar, message list, header and reading pane. Text colors are chosen automatically so they stay readable."); color: AppTheme.muted; font-size: TypeScale.caption; wrap: word-wrap; }
+        for row in (root.compact ? [0, 2, 4, 6] : [0, 4]) : HorizontalBox {
+            padding: 0px;
+            spacing: 8px;
+            height: 66px;
+            for slot in (root.compact ? [0, 1] : [0, 1, 2, 3]) : Rectangle {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                property <int> n: row + slot;
+                property <PanelPreset> preset: n == 0 ? PanelPresets.terracotta : n == 1 ? PanelPresets.dark : n == 2 ? PanelPresets.light
+                    : n == 3 ? PanelPresets.ocean : n == 4 ? PanelPresets.forest : PanelPresets.midnight;
+                if n <= 5 : PanelPresetCard {
+                    name: preset.name; sidebar: preset.sidebar; list: preset.list; reading: preset.reading; header: preset.header; accent: preset.accent;
+                    selected: AppTheme.preset == "panels" && PanelDraft.name == preset.id;
+                    chosen => { root.choose-panel-theme(preset); }
+                }
+                if n == 6 : PanelPresetCard {
+                    name: @tr("Customise"); sidebar: AppTheme.panel-sidebar; list: AppTheme.panel-list; reading: AppTheme.panel-reading; header: AppTheme.panel-header; accent: AppTheme.panel-accent;
+                    selected: AppTheme.preset == "panels" && PanelDraft.name == "custom";
+                    chosen => { root.choose-custom-panels(); }
+                }
+            }
+        }
+        if AppTheme.preset == "panels" : VerticalBox {
+            padding: 0px;
+            spacing: 8px;
+            HorizontalBox {
+                height: max(26px, self.preferred-height);
+                padding: 0px;
+                Text { text: @tr("Customise colours"); color: AppTheme.heading; font-size: TypeScale.body; font-weight: 700; vertical-alignment: center; }
+                Rectangle { horizontal-stretch: 1; }
+                Text { text: PanelDraft.dirty ? @tr("Unsaved changes") : @tr("Saved"); color: PanelDraft.dirty ? AppTheme.accent : AppTheme.secondary; font-size: TypeScale.caption; vertical-alignment: center; }
+            }
+            for pair in [["sidebar", "list"], ["selected", "header"], ["reading", "card"], ["accent", "accent"]] : HorizontalBox {
+                height: 48px;
+                padding: 0px;
+                spacing: 8px;
+                ThemeColorChip { horizontal-stretch: 1; min-width: 0px; name: pair[0] == "sidebar" ? @tr("Sidebar") : pair[0] == "selected" ? @tr("Selected row") : pair[0] == "reading" ? @tr("Reading pane") : @tr("Accent");
+                    value: pair[0] == "sidebar" ? AppTheme.panel-sidebar : pair[0] == "selected" ? AppTheme.panel-selected : pair[0] == "reading" ? AppTheme.panel-reading : AppTheme.panel-accent;
+                    selected: root.panel-token == pair[0]; chosen => { root.panel-token = pair[0]; } }
+                if pair[0] != pair[1] : ThemeColorChip { horizontal-stretch: 1; min-width: 0px; name: pair[1] == "list" ? @tr("Message list") : pair[1] == "header" ? @tr("Header and search") : @tr("Message cards");
+                    value: pair[1] == "list" ? AppTheme.panel-list : pair[1] == "header" ? AppTheme.panel-header : AppTheme.panel-card;
+                    selected: root.panel-token == pair[1]; chosen => { root.panel-token = pair[1]; } }
+                if pair[0] == pair[1] : Rectangle { horizontal-stretch: 1; }
+            }
+            RuntimeColorPicker {
+                height: 222px;
+                value: root.panel-current;
+                edited(value) => { root.set-panel-color(value); }
+            }
+            HorizontalBox {
+                height: 32px;
+                padding: 0px;
+                spacing: 8px;
+                Rectangle { horizontal-stretch: 1; }
+                Button { text: @tr("Revert"); label-overflow: elide; enabled: PanelDraft.dirty; clicked => { PanelDraft.revert(); } }
+                Button { text: @tr("Save colours"); label-overflow: elide; primary: true; enabled: PanelDraft.dirty; clicked => { root.persist-panels(); } }
+            }
         }
 
         Rectangle { height: 1px; background: AppTheme.border-subtle; }

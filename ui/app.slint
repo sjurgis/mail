@@ -107,8 +107,8 @@ import { JoinDeviceDialog, SyncUi } from "device-sync.slint";
 export { AccountImport, ImportAccountRow, ImportFailureRow, ImportFindingRow, ImportMailRow, ImportProfileRow } from "dialogs/import-dialog.slint";
 export { AutoReplies } from "auto-replies.slint";
 import { AutoReplies } from "auto-replies.slint";
-export { ThemeDraft } from "components/theme-editor.slint";
-import { ThemeDraft } from "components/theme-editor.slint";
+export { PanelDraft, ThemeDraft } from "components/theme-editor.slint";
+import { PanelDraft, ThemeDraft } from "components/theme-editor.slint";
 import { MailView } from "views/mail-view.slint";
 export { MessageColors } from "message-colors.slint";
 import { MessageColors } from "message-colors.slint";
@@ -1567,6 +1567,7 @@ export component AppWindow inherits Window {
             root.settings-shown();
         } else {
             ThemeDraft.revert();
+            PanelDraft.revert();
             root.account_form_open = false;
             root.account_password = "";
             root.smtp_password = "";

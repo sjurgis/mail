@@ -3058,6 +3058,36 @@ impl Default for CustomTheme {
     }
 }
 
+/// The colour of each part of the mail window, as chosen in Settings →
+/// Appearance → Colour themes. Text colours are not stored: the app picks them
+/// from these backgrounds so they stay readable.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PanelTheme {
+    pub sidebar: String,
+    pub message_list: String,
+    pub selected_row: String,
+    pub header: String,
+    pub reading_pane: String,
+    pub message_card: String,
+    pub accent: String,
+}
+
+impl Default for PanelTheme {
+    /// Terracotta, the first preset.
+    fn default() -> Self {
+        Self {
+            sidebar: "#5A2407".into(),
+            message_list: "#9A4F2C".into(),
+            selected_row: "#BE7D5E".into(),
+            header: "#533424".into(),
+            reading_pane: "#FBEDD8".into(),
+            message_card: "#F9EBD6".into(),
+            accent: "#B4491F".into(),
+        }
+    }
+}
+
 /// A search kept in the sidebar. Its mail stays where it is: the search only
 /// shows it, as the search field would.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -3525,11 +3555,17 @@ pub struct Settings {
     /// The same for Junk.
     #[serde(default)]
     pub empty_junk_after_days: u32,
-    /// Named application palette: "default" | "teal" | "green" | "purple" | "custom".
+    /// Named application palette: "default" | "teal" | "green" | "purple" | "custom" | "panels".
     #[serde(default = "default_theme_preset")]
     pub theme_preset: String,
     #[serde(default)]
     pub custom_theme: CustomTheme,
+    /// With `theme_preset` "panels": which colour theme is chosen, by id
+    /// ("terracotta", "dark", ...), or "custom" once its colours were edited.
+    #[serde(default)]
+    pub panel_theme_name: String,
+    #[serde(default)]
+    pub panel_theme: PanelTheme,
     /// Show sender identity images in the mail list and reading pane.
     /// Existing settings blobs predate this option, so avatars remain visible
     /// unless the user explicitly turns them off.
@@ -4101,6 +4137,8 @@ impl Default for Settings {
             empty_junk_after_days: 0,
             theme_preset: default_theme_preset(),
             custom_theme: CustomTheme::default(),
+            panel_theme_name: String::new(),
+            panel_theme: PanelTheme::default(),
             show_avatars: true,
             group_mail_by_date: true,
             list_density: ListDensity::Comfortable,

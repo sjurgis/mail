@@ -1,6 +1,6 @@
 import { HorizontalBox } from "std-widgets.slint";
 import { EmailLink, EmailRow, EmailTile, EmailReader, MailProfileRow, SidebarRow, MailLabelRow, MailListEntry, MessageDetails, ThreadMessageRow } from "../models.slint";
-import { LayoutMetrics, MotionSettings } from "../design-system.slint";
+import { AppTheme, LayoutMetrics, MotionSettings } from "../design-system.slint";
 import { MailSidebar } from "../components/sidebar.slint";
 import { WorkspacePaneResizeHandle } from "../components/workspace-layout.slint";
 import { MailListPane } from "mail-list-pane.slint";
@@ -367,13 +367,14 @@ export component MailView inherits FocusScope {
                 filter-query <=> root.folder_filter_query;
                 monochrome-icons: root.monochrome_sidebar_icons;
                 collapsed <=> root.mail_sidebar_collapsed;
-                background-color: root.sidebar-bg;
-                hover-background: root.muted-control-bg;
-                selection-background: root.accent-soft;
-                accent-color: root.accent;
-                title-color: root.title-color;
-                body-color: root.body-text;
-                muted-color: root.muted-text;
+                background-color: AppTheme.sidebar-ink.bg;
+                hover-background: AppTheme.sidebar-ink.hover;
+                selection-background: AppTheme.sidebar-ink.selected;
+                accent-color: AppTheme.sidebar-ink.accent;
+                title-color: AppTheme.sidebar-ink.title;
+                body-color: AppTheme.sidebar-ink.body;
+                muted-color: AppTheme.sidebar-ink.muted;
+                secondary-color: AppTheme.sidebar-ink.secondary;
                 select-scope(scope) => { root.select_scope(scope); }
                 toggle-section(key, open) => { root.toggle_sidebar_section(key, open); }
                 toggle-folder(id, expanded) => { root.toggle_folder(id, expanded); }
@@ -440,22 +441,22 @@ export component MailView inherits FocusScope {
                     content_revision: root.list_content_revision;
                     selection-count: root.selection-count;
                     mail_sidebar_collapsed <=> root.mail_sidebar_collapsed;
-                    accent: root.accent;
-                    accent-soft: root.accent-soft;
+                    accent: AppTheme.list-ink.accent;
+                    accent-soft: AppTheme.list-ink.accent-soft;
                     avatar-bg: root.avatar-bg;
                     avatar-selected-bg: root.avatar-selected-bg;
-                    body-text: root.body-text;
-                    border: root.border;
-                    border-subtle: root.border-subtle;
-                    control-bg: root.control-bg;
-                    faint-text: root.faint-text;
-                    heading: root.heading;
-                    muted-control-bg: root.muted-control-bg;
-                    muted-text: root.muted-text;
-                    secondary-text: root.secondary-text;
-                    selected-row: root.selected-row;
-                    surface: root.surface;
-                    title-color: root.title-color;
+                    body-text: AppTheme.list-ink.body;
+                    border: AppTheme.list-ink.border;
+                    border-subtle: AppTheme.list-ink.border-subtle;
+                    control-bg: AppTheme.list-ink.control;
+                    faint-text: AppTheme.list-ink.faint;
+                    heading: AppTheme.list-ink.heading;
+                    muted-control-bg: AppTheme.list-ink.hover;
+                    muted-text: AppTheme.list-ink.muted;
+                    secondary-text: AppTheme.list-ink.secondary;
+                    selected-row: AppTheme.list-ink.selected;
+                    surface: AppTheme.list-ink.bg;
+                    title-color: AppTheme.list-ink.title;
                     select_email(id) => { root.select_email(id); }
                     open_email(id) => { root.select_email(id); root.focus-reader(); }
                     search_changed(query) => { root.search_changed(query); }
@@ -608,13 +609,14 @@ export component MailView inherits FocusScope {
                 filter-query <=> root.folder_filter_query;
                 monochrome-icons: root.monochrome_sidebar_icons;
                 collapsed <=> root.mail_sidebar_collapsed;
-                background-color: root.sidebar-bg;
-                hover-background: root.muted-control-bg;
-                selection-background: root.accent-soft;
-                accent-color: root.accent;
-                title-color: root.title-color;
-                body-color: root.body-text;
-                muted-color: root.muted-text;
+                background-color: AppTheme.sidebar-ink.bg;
+                hover-background: AppTheme.sidebar-ink.hover;
+                selection-background: AppTheme.sidebar-ink.selected;
+                accent-color: AppTheme.sidebar-ink.accent;
+                title-color: AppTheme.sidebar-ink.title;
+                body-color: AppTheme.sidebar-ink.body;
+                muted-color: AppTheme.sidebar-ink.muted;
+                secondary-color: AppTheme.sidebar-ink.secondary;
                 select-scope(scope) => {
                     root.select_scope(scope);
                     root.compact-page = "list";
@@ -681,22 +683,22 @@ export component MailView inherits FocusScope {
                 content_revision: root.list_content_revision;
                 selection-count: root.selection-count;
                 mail_sidebar_collapsed <=> root.mail_sidebar_collapsed;
-                accent: root.accent;
-                accent-soft: root.accent-soft;
+                accent: AppTheme.list-ink.accent;
+                accent-soft: AppTheme.list-ink.accent-soft;
                 avatar-bg: root.avatar-bg;
                 avatar-selected-bg: root.avatar-selected-bg;
-                body-text: root.body-text;
-                border: root.border;
-                border-subtle: root.border-subtle;
-                control-bg: root.control-bg;
-                faint-text: root.faint-text;
-                heading: root.heading;
-                muted-control-bg: root.muted-control-bg;
-                muted-text: root.muted-text;
-                secondary-text: root.secondary-text;
-                selected-row: root.selected-row;
-                surface: root.surface;
-                title-color: root.title-color;
+                body-text: AppTheme.list-ink.body;
+                border: AppTheme.list-ink.border;
+                border-subtle: AppTheme.list-ink.border-subtle;
+                control-bg: AppTheme.list-ink.control;
+                faint-text: AppTheme.list-ink.faint;
+                heading: AppTheme.list-ink.heading;
+                muted-control-bg: AppTheme.list-ink.hover;
+                muted-text: AppTheme.list-ink.muted;
+                secondary-text: AppTheme.list-ink.secondary;
+                selected-row: AppTheme.list-ink.selected;
+                surface: AppTheme.list-ink.bg;
+                title-color: AppTheme.list-ink.title;
                 select_email(id) => {
                     root.select_email(id);
                     root.compact-page = "message";
@@ -845,13 +847,14 @@ export component MailView inherits FocusScope {
                 filter-query <=> root.folder_filter_query;
                 monochrome-icons: root.monochrome_sidebar_icons;
                 collapsed: false;
-                background-color: root.sidebar-bg;
-                hover-background: root.muted-control-bg;
-                selection-background: root.accent-soft;
-                accent-color: root.accent;
-                title-color: root.title-color;
-                body-color: root.body-text;
-                muted-color: root.muted-text;
+                background-color: AppTheme.sidebar-ink.bg;
+                hover-background: AppTheme.sidebar-ink.hover;
+                selection-background: AppTheme.sidebar-ink.selected;
+                accent-color: AppTheme.sidebar-ink.accent;
+                title-color: AppTheme.sidebar-ink.title;
+                body-color: AppTheme.sidebar-ink.body;
+                muted-color: AppTheme.sidebar-ink.muted;
+                secondary-color: AppTheme.sidebar-ink.secondary;
                 select-scope(scope) => {
                     root.select_scope(scope);
                     root.folders-open = false;

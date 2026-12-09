@@ -781,6 +781,44 @@ pub(super) fn register_settings_preference_callbacks(
         },
     );
 
+    // The colour theme chosen or edited under Appearance: the colours are
+    // read from AppTheme, where the editor previews them.
+    let app_weak = app.as_weak();
+    let state_for_panels = Rc::clone(state);
+    let runtime_for_panels = runtime.clone();
+    app.global::<PanelDraft>().on_save(move |name| {
+        let Some(app) = app_weak.upgrade() else {
+            return false;
+        };
+        let theme = app.global::<AppTheme>();
+        let panel_theme = flectar_mail_core::models::PanelTheme {
+            sidebar: theme::color_to_hex(theme.get_panel_sidebar()),
+            message_list: theme::color_to_hex(theme.get_panel_list()),
+            selected_row: theme::color_to_hex(theme.get_panel_selected()),
+            header: theme::color_to_hex(theme.get_panel_header()),
+            reading_pane: theme::color_to_hex(theme.get_panel_reading()),
+            message_card: theme::color_to_hex(theme.get_panel_card()),
+            accent: theme::color_to_hex(theme.get_panel_accent()),
+        };
+        let Some(core) = state_for_panels.borrow().core.clone() else {
+            app.set_sync_status(UiMessage::plain("Colour theme updated for this session."));
+            return false;
+        };
+        match runtime_for_panels.block_on(core.set_panel_theme(name.to_string(), panel_theme)) {
+            Ok(()) => {
+                app.set_sync_status(UiMessage::plain("Colour theme saved."));
+                true
+            }
+            Err(error) => {
+                app.set_sync_status(UiMessage::detail(
+                    "Could not save colour theme: {}",
+                    error,
+                ));
+                false
+            }
+        }
+    });
+
     let app_weak = app.as_weak();
     let state_for_language = Rc::clone(state);
     let runtime_for_language = runtime.clone();

@@ -306,6 +306,10 @@ export component WorkspaceTitleRow inherits Rectangle {
 export component WorkspaceSearchToolbar inherits Rectangle {
     // Bind with `<=>` so the field follows queries set elsewhere, such as a
     // reset when switching account or folder.
+    // The buttons beside the field take these on a header that has a color
+    // of its own (a colour theme); the field itself keeps the app's look.
+    in property <color> ink: AppTheme.secondary;
+    in property <color> ink-hover: AppTheme.muted-control-bg;
     in-out property <string> text;
     in property <string> placeholder-text;
     in property <bool> show-leading: false;
@@ -382,9 +386,9 @@ export component WorkspaceSearchToolbar inherits Rectangle {
         if root.show-leading : ToolbarIconButton {
             width: LayoutMetrics.desktop-icon-button-size;
             icon: root.leading-icon;
-            icon-color: AppTheme.secondary;
+            icon-color: root.ink;
             ghost: true;
-            hover-background: AppTheme.muted-control-bg;
+            hover-background: root.ink-hover;
             active-background: AppTheme.accent-soft;
             tooltip-text: root.leading-tooltip;
             accessible-id: root.leading-accessible-id;
@@ -518,8 +522,8 @@ export component WorkspaceSearchToolbar inherits Rectangle {
         if root.show-refresh : ToolbarIconButton {
             interactive: root.refresh-enabled;
             icon: @image-url("../icons/lucide/outline/sync.svg");
-            icon-color: AppTheme.secondary;
-            hover-background: AppTheme.muted-control-bg;
+            icon-color: root.ink;
+            hover-background: root.ink-hover;
             tooltip-text: root.refresh-tooltip;
             accessible-id: root.refresh-accessible-id;
             clicked => { root.refresh(); }
