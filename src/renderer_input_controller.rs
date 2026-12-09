@@ -1,18 +1,6 @@
 //! One document input route for links, selection and reader controls.
 use super::*;
 use crate::renderer::InputModifiers;
-fn banner_height(host: &ReaderRef) -> f32 {
-    if host.ui().get_remote_images_blocked()
-        && !host.ui().get_text_mode()
-        && !host.ui().get_source_mode()
-        && !host.email().get_reader_mode()
-    {
-        60.0
-    } else {
-        0.0
-    }
-}
-
 fn repaint_reader(host: &ReaderRef, renderer: &Rc<RefCell<GpuEmailRenderer>>, gpu: bool) {
     repaint_reader_inner(host, renderer, gpu, false);
 }
@@ -117,7 +105,6 @@ pub(super) fn register_renderer_input_callbacks(
             // The scroll below asks the renderer again, so let it go first.
             let target = r.borrow_mut().fragment_y(&url);
             if let Some(y) = target {
-                let y = y + banner_height(&host);
                 host.ui().set_email_scroll_y(-y);
                 host.ui()
                     .invoke_email_scroll(y, host.ui().get_email_viewport_height());
@@ -183,7 +170,7 @@ pub(super) fn register_renderer_input_callbacks(
         };
         let dirty = r
             .borrow_mut()
-            .set_visible_region((y - banner_height(&host)).max(0.0), height);
+            .set_visible_region(y.max(0.0), height);
         if dirty {
             schedule_scroll_frame(&host, &r, gpu, &scroll_pending);
         }
@@ -205,7 +192,7 @@ pub(super) fn register_renderer_input_callbacks(
                 if r.borrow().needs_repaint() {
                     let (_, caret) = r.borrow().selection_carets();
                     if caret.valid {
-                        let top = (-host.ui().get_email_scroll_y() - banner_height(&host)).max(0.0);
+                        let top = (-host.ui().get_email_scroll_y()).max(0.0);
                         let height = host.ui().get_email_viewport_height();
                         let y = if caret.y < top {
                             caret.y
@@ -214,7 +201,7 @@ pub(super) fn register_renderer_input_callbacks(
                         } else {
                             top
                         };
-                        host.ui().set_email_scroll_y(-y - banner_height(&host));
+                        host.ui().set_email_scroll_y(-y);
                         r.borrow_mut().set_visible_region(y, height);
                     }
                     repaint_reader(&host, &r, gpu);
@@ -260,7 +247,7 @@ pub(super) fn register_renderer_input_callbacks(
             host.email()
                 .set_find_status(format!("{index} / {count}").into());
             if let Some(y) = y {
-                host.ui().set_email_scroll_y(-y - banner_height(&host));
+                host.ui().set_email_scroll_y(-y);
                 r.borrow_mut()
                     .set_visible_region(y, host.ui().get_email_viewport_height());
             }
@@ -330,16 +317,10 @@ pub(super) fn register_renderer_input_callbacks(
                 r.borrow_mut().set_zoom(zoom);
                 reader.set_zoom(zoom);
                 reader.set_zoom_revision(reader.get_zoom_revision().wrapping_add(1));
-                let banner = banner_height(&host);
-                let scroll = -host.ui().get_email_scroll_y();
-                let scroll = if scroll < banner {
-                    scroll
-                } else {
-                    banner + (scroll - banner) * zoom / old
-                };
+                let scroll = -host.ui().get_email_scroll_y() * zoom / old;
                 host.ui().set_email_scroll_y(-scroll);
                 r.borrow_mut().set_visible_region(
-                    (scroll - banner).max(0.0),
+                    scroll.max(0.0),
                     host.ui().get_email_viewport_height(),
                 );
                 repaint_reader(&host, &r, gpu);
@@ -372,7 +353,7 @@ pub(super) fn register_renderer_input_callbacks(
                 .clamp(0.0, bottom);
                 host.ui().set_email_scroll_y(-y);
                 r.borrow_mut()
-                    .set_visible_region((y - banner_height(&host)).max(0.0), height);
+                    .set_visible_region(y.max(0.0), height);
                 repaint_reader(&host, &r, gpu);
             }
             _ => {}

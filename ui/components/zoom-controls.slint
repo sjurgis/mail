@@ -14,11 +14,13 @@ export component ZoomControls inherits HorizontalBox {
     in property <float> minimum: 0.5;
     in property <float> maximum: 3;
     in property <int> revision: 0;
+    // Tooltips open above the controls in a message row, below them in a top bar.
+    in property <bool> tips-above: true;
     callback command(string);
     padding: 0px; spacing: 4px; horizontal-stretch: 0; cross-axis-alignment: center;
     height: root.compact ? LayoutMetrics.touch-target : LayoutMetrics.medium-control-height;
-    ToolbarIconButton { compact: root.compact; icon-color: AppTheme.body; icon: @image-url("../icons/lucide/outline/zoom-out.svg"); tooltip-text: @tr("Zoom out"); tooltip-above: true; tooltip-align-left: true; interactive: root.available && root.zoom > root.minimum; clicked => { root.command("zoom-out"); } }
-    if !root.compact : ToolbarIconButton { icon-color: AppTheme.body; icon: @image-url("../icons/lucide/outline/history.svg"); tooltip-text: @tr("Reset zoom ({}%)", round(root.zoom * 100)); tooltip-above: true; interactive: root.available; clicked => { root.command("zoom-reset"); } }
+    ToolbarIconButton { compact: root.compact; icon-color: AppTheme.body; icon: @image-url("../icons/lucide/outline/zoom-out.svg"); tooltip-text: @tr("Zoom out"); tooltip-above: root.tips-above; tooltip-align-left: true; interactive: root.available && root.zoom > root.minimum; clicked => { root.command("zoom-out"); } }
+    if !root.compact : ToolbarIconButton { icon-color: AppTheme.body; icon: @image-url("../icons/lucide/outline/history.svg"); tooltip-text: @tr("Reset zoom ({}%)", round(root.zoom * 100)); tooltip-above: root.tips-above; interactive: root.available; clicked => { root.command("zoom-reset"); } }
     // The field shows the widest percentage, inside the editor's 12px insets,
     // at the platform font.
     Rectangle {
@@ -36,6 +38,6 @@ export component ZoomControls inherits HorizontalBox {
             accepted(value) => { root.command("zoom-set:" + value); self.text = "\{round(root.zoom * 100)}%"; }
         }
     }
-    ToolbarIconButton { compact: root.compact; icon-color: AppTheme.body; icon: @image-url("../icons/lucide/outline/zoom-in.svg"); tooltip-text: @tr("Zoom in"); tooltip-above: true; interactive: root.available && root.zoom < root.maximum; clicked => { root.command("zoom-in"); } }
-    ToolbarIconButton { compact: root.compact; icon-color: AppTheme.body; icon: root.fitting ? @image-url("../icons/lucide/filled/screen-full.svg") : @image-url("../icons/lucide/outline/screen-full.svg"); tooltip-text: @tr("Fit to width"); tooltip-above: true; active: root.fitting; interactive: root.available; clicked => { root.command("fit"); } }
+    ToolbarIconButton { compact: root.compact; icon-color: AppTheme.body; icon: @image-url("../icons/lucide/outline/zoom-in.svg"); tooltip-text: @tr("Zoom in"); tooltip-above: root.tips-above; interactive: root.available && root.zoom < root.maximum; clicked => { root.command("zoom-in"); } }
+    ToolbarIconButton { compact: root.compact; icon-color: AppTheme.body; icon: root.fitting ? @image-url("../icons/lucide/filled/screen-full.svg") : @image-url("../icons/lucide/outline/screen-full.svg"); tooltip-text: @tr("Fit to width"); tooltip-above: root.tips-above; active: root.fitting; interactive: root.available; clicked => { root.command("fit"); } }
 }

@@ -150,6 +150,9 @@
     "insert-image.svg": {
       "source": "image-plus"
     },
+    "image.svg": {
+      "source": "image"
+    },
     "italic.svg": {
       "source": "italic"
     },
@@ -527,6 +530,10 @@
     "history": {
       "path": "sources/history.svg",
       "sha256": "fa003df2e3e870987f85934a1428e2db2aaa0ebfa9eea22955595b6795d25c4c"
+    },
+    "image": {
+      "path": "sources/image.svg",
+      "sha256": "efda6036f19b7aebd5272f7e68f1f2b5d84372b468e8fb3804608026e2890286"
     },
     "image-plus": {
       "path": "sources/image-plus.svg",

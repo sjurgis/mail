@@ -42,6 +42,51 @@ component ReaderControl inherits ToolbarIconButton {
     active-background: AppTheme.accent-soft;
 }
 
+// Zoom, find, colours, reader view and remote images for the message being
+// read. They sit in the reader's top bar when it has room, and in the
+// message card's own row otherwise.
+component ReaderTools inherits HorizontalBox {
+    in property <bool> compact: false;
+    in property <bool> tips-above: true;
+    in property <bool> images-blocked: false;
+    callback find-toggled(bool);
+    callback reader-toggled(bool);
+    callback load-images();
+    padding: 0px;
+    spacing: 4px;
+    horizontal-stretch: 0;
+    cross-axis-alignment: center;
+    ZoomControls { compact: root.compact; tips-above: root.tips-above; available: EmailReader.available; zoom: EmailReader.zoom; revision: EmailReader.zoom-revision; fitting: EmailReader.auto-fit; command(action) => { EmailReader.command(action); } }
+    ReaderControl { compact: root.compact; tooltip-above: root.tips-above; icon: EmailReader.find-open ? @image-url("../icons/lucide/filled/search.svg") : @image-url("../icons/lucide/outline/search.svg"); tooltip-text: @tr("Find in message"); active: EmailReader.find-open; clicked => { EmailReader.find-open = !EmailReader.find-open; root.find-toggled(EmailReader.find-open); } }
+    if !root.compact : ReaderControl { tooltip-above: root.tips-above; icon: @image-url("../icons/lucide/outline/contrast.svg"); tooltip-text: MessageColors.original ? @tr("Use message appearance") : @tr("Show original colors"); active: MessageColors.original; accessible-checked: MessageColors.original; accessible-id: "message-original-colors"; clicked => { MessageColors.original = !MessageColors.original; } }
+    ReaderControl { compact: root.compact; tooltip-above: root.tips-above; icon: EmailReader.reader-mode ? @image-url("../icons/lucide/filled/code.svg") : @image-url("../icons/lucide/outline/book.svg"); tooltip-text: EmailReader.reader-mode ? @tr("Show original layout") : @tr("Reader mode"); active: EmailReader.reader-mode; clicked => { EmailReader.reader-mode = !EmailReader.reader-mode; root.reader-toggled(EmailReader.reader-mode); } }
+    // Replaces the old "Remote images were blocked" banner. The dot shows
+    // while images are blocked; a click loads them for this message.
+    Rectangle {
+        width: images-button.width;
+        height: images-button.height;
+        images-button := ReaderControl {
+            compact: root.compact;
+            tooltip-above: root.tips-above;
+            interactive: EmailReader.available && root.images-blocked;
+            icon: @image-url("../icons/lucide/outline/image.svg");
+            tooltip-text: root.images-blocked
+                ? @tr("Remote images were blocked to protect your privacy. Click to load them.")
+                : @tr("Remote images are not blocked for this message");
+            accessible-id: "message-load-images";
+            clicked => { root.load-images(); }
+        }
+        if root.images-blocked : Rectangle {
+            x: parent.width - self.width - 5px;
+            y: 5px;
+            width: 7px;
+            height: 7px;
+            border-radius: 3.5px;
+            background: AppTheme.accent;
+        }
+    }
+}
+
 component LabelColorSwatch inherits Rectangle {
     in property <color> swatch-color;
     in property <bool> selected: false;
@@ -635,13 +680,21 @@ export component MailReadingPane inherits FocusScope {
     private property <int> compose-button-count: root.selected_is_draft ? 0
         : root.show-all-compose-actions ? 3 : 1;
     private property <bool> show-navigation: root.list-navigation
-        && root.toolbar-room >= (10 + root.compose-button-count) * root.toolbar-slot;
+        && root.toolbar-room >= (10 + root.compose-button-count + root.reader-tool-slots) * root.toolbar-slot;
     // Compact pages never show navigation or spam, so read is the only
     // secondary action there.
     private property <int> secondary-button-count: (root.compact ? 7 : 8) + root.compose-button-count;
     private property <bool> show-secondary-actions: root.toolbar-room
-        >= root.secondary-button-count * root.toolbar-slot;
+        >= (root.secondary-button-count + root.reader-tool-slots) * root.toolbar-slot;
     private property <bool> show-primary-actions: root.toolbar-room >= (6 + root.compose-button-count) * root.toolbar-slot;
+    // Zoom, find, colours, reader view and images move into the top bar
+    // after the message actions when the pane has room for all of them
+    // (about nine more slots); otherwise they stay in the message's row.
+    private property <bool> reader-tools-in-toolbar: !root.compact && root.has_selected
+        && root.toolbar-room >= (6 + root.compose-button-count + 10) * root.toolbar-slot;
+    private property <int> reader-tool-slots: root.reader-tools-in-toolbar ? 10 : 0;
+    private property <bool> reader-row-shown: !root.reader-tools-in-toolbar
+        || (root.attachment-menu-mode && MailAttachments.rows.length > 0);
     in-out property <bool> text_mode: false;
     in-out property <bool> source_mode: false;
     in-out property <bool> rendering_info_open: false;
@@ -670,7 +723,7 @@ export component MailReadingPane inherits FocusScope {
         40px,
         email-surface.height - root.thread-header-height - root.renderer-controls-height
     );
-    private property <length> rendered-email-height: root.email-viewport-width * EmailReader.width-ratio * root.email-content-aspect + (root.remote-images-blocked ? 60px : 0px);
+    private property <length> rendered-email-height: root.email-viewport-width * EmailReader.width-ratio * root.email-content-aspect;
     // Attachment rows share one height so the document height stays exact.
     private property <length> attachment-heading-line: max(20px, attachment-heading-probe.preferred-height);
     private property <length> attachment-name-line: max(22px, attachment-name-probe.preferred-height);
@@ -779,6 +832,23 @@ export component MailReadingPane inherits FocusScope {
     callback email-key-event(string, bool, bool, bool, bool, bool, bool);
     callback select-email-text();
     callback load-remote-images-for-message();
+    function reader-find-toggled(open: bool) {
+        if open {
+            EmailReader.reader-mode = false;
+            root.text_mode = false;
+            root.source_mode = false;
+            MessageSource.shown = false;
+            find-input.focus();
+        }
+    }
+    function reader-mode-toggled(on: bool) {
+        if on {
+            root.text_mode = false;
+            root.source_mode = false;
+            MessageSource.shown = false;
+            EmailReader.find-open = false;
+        }
+    }
 
     public function focus-content() {
         if root.source_mode { source-editor.focus(); }
@@ -1395,6 +1465,18 @@ export component MailReadingPane inherits FocusScope {
                                     }
                                 }
                             }
+                            if root.reader-tools-in-toolbar : Rectangle {
+                                width: 1px;
+                                height: root.toolbar-button * 0.6;
+                                background: root.border;
+                            }
+                            if root.reader-tools-in-toolbar : ReaderTools {
+                                tips-above: false;
+                                images-blocked: root.remote-images-blocked && !root.alternate-body-active;
+                                find-toggled(open) => { root.reader-find-toggled(open); }
+                                reader-toggled(on) => { root.reader-mode-toggled(on); }
+                                load-images => { root.load-remote-images-for-message(); }
+                            }
                             ToolbarIconButton {
                                 compact: root.compact;
                                 width: root.compact ? LayoutMetrics.touch-target : LayoutMetrics.desktop-icon-button-size;
@@ -1705,8 +1787,15 @@ export component MailReadingPane inherits FocusScope {
                                     spacing: 0px;
 
                                     HorizontalBox {
-                                        height: root.compact ? LayoutMetrics.touch-target : LayoutMetrics.desktop-icon-button-size; padding: 0px; spacing: 4px; cross-axis-alignment: center;
-                                        ZoomControls { compact: root.compact; available: EmailReader.available; zoom: EmailReader.zoom; revision: EmailReader.zoom-revision; fitting: EmailReader.auto-fit; command(action) => { EmailReader.command(action); } }
+                                        visible: root.reader-row-shown;
+                                        height: !root.reader-row-shown ? 0px : root.compact ? LayoutMetrics.touch-target : LayoutMetrics.desktop-icon-button-size; padding: 0px; spacing: 4px; cross-axis-alignment: center;
+                                        if !root.reader-tools-in-toolbar : ReaderTools {
+                                            compact: root.compact;
+                                            images-blocked: root.remote-images-blocked && !root.alternate-body-active;
+                                            find-toggled(open) => { root.reader-find-toggled(open); }
+                                            reader-toggled(on) => { root.reader-mode-toggled(on); }
+                                            load-images => { root.load-remote-images-for-message(); }
+                                        }
                                         Rectangle { horizontal-stretch: 1; }
                                         if root.attachment-menu-mode && MailAttachments.rows.length > 0 : Rectangle {
                                             width: root.compact ? LayoutMetrics.touch-target : LayoutMetrics.desktop-icon-button-size;
@@ -1726,9 +1815,6 @@ export component MailReadingPane inherits FocusScope {
                                                 }
                                             }
                                         }
-                                        ReaderControl { compact: root.compact; icon: EmailReader.find-open ? @image-url("../icons/lucide/filled/search.svg") : @image-url("../icons/lucide/outline/search.svg"); tooltip-text: @tr("Find in message"); active: EmailReader.find-open; clicked => { EmailReader.find-open = !EmailReader.find-open; if EmailReader.find-open { EmailReader.reader-mode = false; root.text_mode = false; root.source_mode = false; MessageSource.shown = false; find-input.focus(); } } }
-                                        if !root.compact : ReaderControl { compact: root.compact; icon: @image-url("../icons/lucide/outline/contrast.svg"); tooltip-text: MessageColors.original ? @tr("Use message appearance") : @tr("Show original colors"); active: MessageColors.original; accessible-checked: MessageColors.original; accessible-id: "message-original-colors"; clicked => { MessageColors.original = !MessageColors.original; } }
-                                        ReaderControl { compact: root.compact; icon: EmailReader.reader-mode ? @image-url("../icons/lucide/filled/code.svg") : @image-url("../icons/lucide/outline/book.svg"); tooltip-text: EmailReader.reader-mode ? @tr("Show original layout") : @tr("Reader mode"); active: EmailReader.reader-mode; clicked => { EmailReader.reader-mode = !EmailReader.reader-mode; if EmailReader.reader-mode { root.text_mode = false; root.source_mode = false; MessageSource.shown = false; EmailReader.find-open = false; } } }
                                     }
                                     HorizontalBox {
                                         visible: EmailReader.find-open;
@@ -1820,43 +1906,10 @@ export component MailReadingPane inherits FocusScope {
                                         accessible-role: none;
                                     }
 
-                                    // Like the card, the banner keeps its place
-                                    // while a wide message scrolls sideways, so
-                                    // its button stays in view.
-                                    if root.remote-images-blocked && !root.alternate-body-active : Rectangle {
-                                        x: -email-scroll.content-x + root.card-padding;
-                                        y: 12px;
-                                        width: root.email-viewport-width - 2 * root.card-padding;
-                                        height: 36px;
-                                        background: root.control-bg;
-                                        border-radius: LayoutMetrics.small-radius;
-                                        border-width: 1px;
-                                        border-color: root.border;
-
-                                        HorizontalBox {
-                                            padding-left: 10px;
-                                            padding-right: 8px;
-                                            spacing: 10px;
-                                            Text {
-                                                text: @tr("Remote images were blocked to protect your privacy.");
-                                                color: root.secondary-text;
-                                                font-size: TypeScale.secondary;
-                                                vertical-alignment: center;
-                                                horizontal-stretch: 1;
-                                                overflow: elide;
-                                            }
-                                            Button {
-                                                height: LayoutMetrics.small-control-height;
-                                                text: @tr("Load images");
-                                                clicked => { root.load-remote-images-for-message(); }
-                                            }
-                                        }
-                                    }
-
                                     for tile in root.email_tiles : Image {
                                         source: tile.image;
                                         x: 0px;
-                                        y: tile.y * root.email-viewport-width * EmailReader.width-ratio + (root.remote-images-blocked ? 60px : 0px);
+                                        y: tile.y * root.email-viewport-width * EmailReader.width-ratio;
                                         width: parent.width;
                                         height: tile.height * root.email-viewport-width * EmailReader.width-ratio;
                                         visible: !root.alternate-body-active;
@@ -1871,7 +1924,7 @@ export component MailReadingPane inherits FocusScope {
 
                                     for missing in EmailReader.images : Rectangle {
                                         visible: !root.alternate-body-active;
-                                        x: missing.x * 1px; y: missing.y * 1px + (root.remote-images-blocked ? 60px : 0px);
+                                        x: missing.x * 1px; y: missing.y * 1px;
                                         width: missing.width * 1px; height: missing.height * 1px;
                                         clip: true; accessible-role: image; accessible-label: missing.alt;
                                         Rectangle {
@@ -1889,7 +1942,7 @@ export component MailReadingPane inherits FocusScope {
                                     // document so its native text-selection state
                                     // and selection highlights stay authoritative.
                                     email-focus := FocusScope {
-                                        y: root.remote-images-blocked ? 60px : 0px;
+                                        y: 0px;
                                         width: parent.width;
                                         height: root.email-viewport-width * EmailReader.width-ratio * root.email-content-aspect;
                                         enabled: root.has_selected && !root.alternate-body-active;
@@ -1980,14 +2033,14 @@ export component MailReadingPane inherits FocusScope {
 
                                     if EmailReader.caret-mode && EmailReader.selection-end.valid && !root.has_selection && !root.text_mode && !root.source_mode : Rectangle {
                                         x: EmailReader.selection-end.x * 1px;
-                                        y: EmailReader.selection-end.y * 1px + (root.remote-images-blocked ? 60px : 0px);
+                                        y: EmailReader.selection-end.y * 1px;
                                         width: 2px; height: EmailReader.selection-end.height * 1px;
                                         background: root.accent; accessible-role: none;
                                     }
                                     for caret[index] in [EmailReader.selection-start,EmailReader.selection-end] : Rectangle {
                                         visible: root.compact && root.has_selection && caret.valid && !root.text_mode && !root.source_mode;
                                         x: caret.x * 1px - 18px;
-                                        y: (caret.y + caret.height) * 1px + (root.remote-images-blocked ? 60px : 0px) - 4px;
+                                        y: (caret.y + caret.height) * 1px - 4px;
                                         width: 36px; height: 36px;
                                         Rectangle { x: 11px; y: 4px; width: 14px; height: 18px; border-radius: self.width / 2; background: root.accent; }
                                         TouchArea {
@@ -2184,8 +2237,7 @@ export component MailReadingPane inherits FocusScope {
                                 for link in root.email_links : FocusScope {
                                     x: root.message-card-inset + root.message-card-border-width
                                         + link.x * root.email-viewport-width;
-                                    y: root.message-body-y + link.y * root.email-viewport-width
-                                        + (root.remote-images-blocked ? 60px : 0px);
+                                    y: root.message-body-y + link.y * root.email-viewport-width;
                                     width: link.width * root.email-viewport-width;
                                     height: link.height * root.email-viewport-width;
                                     enabled: !root.alternate-body-active;

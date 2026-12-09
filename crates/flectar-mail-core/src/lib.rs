@@ -8107,7 +8107,10 @@ impl Core {
             })
             .await?;
         for path in paths {
-            if tokio::fs::metadata(&path).await.is_ok_and(|meta| meta.is_file()) {
+            if tokio::fs::metadata(&path)
+                .await
+                .is_ok_and(|meta| meta.is_file())
+            {
                 return Ok(Some(path));
             }
         }
