@@ -18,6 +18,16 @@ export component AttachmentPreviewDialog inherits Rectangle {
     private property <length> overscroll: 0px;
     private property <length> step-threshold: 220px;
     private property <bool> stepped: false;
+    // Scrolling past a file's end (negative) or start (positive): enough of
+    // it, a trackpad's momentum included, moves to the next or previous file.
+    function add-overscroll(delta: length) {
+        if root.rows < 2 || root.stepped || MailAttachments.busy || delta == 0px { return; }
+        if root.overscroll != 0px && (delta > 0px) != (root.overscroll > 0px) { root.overscroll = 0px; }
+        root.overscroll += delta;
+        overscroll-idle.restart();
+        if root.overscroll <= -root.step-threshold { root.step-attachment(1); }
+        else if root.overscroll >= root.step-threshold { root.step-attachment(-1); }
+    }
     function step-attachment(direction: int) {
         root.overscroll = 0px;
         root.stepped = true;
@@ -44,12 +54,7 @@ export component AttachmentPreviewDialog inherits Rectangle {
             scroll-event(event) => {
                 let delta = event.delta-y != 0px ? event.delta-y : event.delta-x;
                 if delta == 0px || root.rows < 2 { return reject; }
-                if root.stepped || MailAttachments.busy { return accept; }
-                if root.overscroll != 0px && (delta > 0px) != (root.overscroll > 0px) { root.overscroll = 0px; }
-                root.overscroll += delta;
-                overscroll-idle.restart();
-                if root.overscroll <= -root.step-threshold { root.step-attachment(1); }
-                else if root.overscroll >= root.step-threshold { root.step-attachment(-1); }
+                root.add-overscroll(delta);
                 return accept;
             }
         }
@@ -81,8 +86,9 @@ export component AttachmentPreviewDialog inherits Rectangle {
                     page: MailAttachments.page; pages: MailAttachments.pages; sheets: MailAttachments.sheets;
                     raster-zoom: MailAttachments.pages > 0 ? 2 : 1; document-revision: MailAttachments.revision;
                     render-page(page, zoom) => { MailAttachments.command("page", "" + page); }
+                    overscrolled(amount) => { root.add-overscroll(amount); }
                 }
-                if !MailAttachments.is-image : TextPreview { compact: root.compact; text: MailAttachments.text; }
+                if !MailAttachments.is-image : TextPreview { compact: root.compact; text: MailAttachments.text; overscrolled(amount) => { root.add-overscroll(amount); } }
                 Text { text: MailAttachments.busy ? @tr("Loading preview…") : MailAttachments.status; wrap: word-wrap; color: AppTheme.secondary; }
             }
         }
