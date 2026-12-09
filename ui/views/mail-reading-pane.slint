@@ -887,12 +887,19 @@ export component MailReadingPane inherits FocusScope {
         root.syncing-accordion-scroll = false;
         root.email-scroll(0, email-scroll.visible-height / 1px);
     }
+    // Only a scroll set from elsewhere (the renderer, a tab, a new message)
+    // moves the conversation. Changed callbacks run after the change, when
+    // syncing-accordion-scroll is already false again, so a change the
+    // scroll view made itself is recognised by still matching its position.
+    // Otherwise a fast flick up past the message's start read the body's
+    // clamped 0 as "go to the top" and jumped over the earlier messages.
     changed email-scroll-y => {
-        if (!root.syncing-accordion-scroll) {
-            root.accordion-scroll-y = root.email-scroll-y == 0px
-                ? (root.alternate-body-active ? -root.selected-header-y : 0px)
-                : root.email-scroll-y - root.message-body-y;
-        }
+        if root.syncing-accordion-scroll { return; }
+        let body-scroll = min(0px, root.accordion-scroll-y + root.message-body-y);
+        if root.email-scroll-y == body-scroll { return; }
+        root.accordion-scroll-y = root.email-scroll-y == 0px
+            ? (root.alternate-body-active ? -root.selected-header-y : 0px)
+            : root.email-scroll-y - root.message-body-y;
     }
     changed email-viewport-width => { root.viewport-pending = true; }
     changed email-viewport-height => { root.viewport-pending = true; }
