@@ -75,6 +75,9 @@ export global TabsUi {
     // where mail was and return there in the same tab.
     callback mail-hidden();
     callback mail-shown();
+    // Show Settings in a tab of its own: the tab already showing it, or a
+    // new one. False when tabs are off or full, so it opens in place.
+    callback open-settings() -> bool;
 }
 
 export component WorkspaceIcon inherits Image {

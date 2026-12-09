@@ -1587,7 +1587,10 @@ export component AppWindow inherits Window {
     in-out property <string> settings_return_view: "mail";
     // Settings replaces the screen it is opened from, which closing it shows
     // again.
+    // With tabs, Settings opens in a tab of its own, or brings forward the
+    // tab already showing it.
     public function open-settings() {
+        if root.active_view != "settings" && TabsUi.open-settings() { return; }
         if root.active_view != "settings" {
             root.settings_return_view = root.active_view;
             root.active_view = "settings";
@@ -1597,9 +1600,6 @@ export component AppWindow inherits Window {
         if root.active_view == "settings" {
             root.active_view = root.settings_return_view;
         }
-    }
-    function toggle-settings() {
-        if root.settings-open { root.close-settings(); } else { root.open-settings(); }
     }
     callback product-changed(string);
     private property <string> mail-compact-page: "list";
@@ -2412,7 +2412,7 @@ export component AppWindow inherits Window {
             accent-background: AppTheme.rail-ink.accent-soft;
             title-color: AppTheme.rail-ink.title;
             muted-color: AppTheme.rail-ink.muted;
-            open-settings => { root.toggle-settings(); }
+            open-settings => { root.open-settings(); }
             select-view(view) => { root.active_view = view; }
         }
 

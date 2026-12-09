@@ -801,6 +801,8 @@ pub(crate) fn register(app: &AppWindow, context: TabContext) {
         }
     });
     let owner = Rc::clone(&tabs);
+    global.on_open_settings(move || owner.restored.get() && owner.open_settings());
+    let owner = Rc::clone(&tabs);
     global.on_reset(move || owner.reset());
     let owner = Rc::clone(&tabs);
     global.on_mail_hidden(move || owner.mail_hidden());
@@ -894,6 +896,47 @@ impl Tabs {
             Some(index) => self.activate(index),
             None => self.refuse(),
         }
+    }
+
+    /// Show Settings in its own tab: bring forward a tab showing it, or open
+    /// one. The page asked for stays the page shown. False when tabs are off
+    /// or no tab can open, and Settings replaces the current screen instead.
+    fn open_settings(&self) -> bool {
+        let Some(app) = self.app() else {
+            return false;
+        };
+        if !app.global::<TabsUi>().get_enabled() || app.get_active_view() == "settings" {
+            return false;
+        }
+        let page = app.get_settings_tab();
+        let existing = {
+            let strip = self.strip.borrow();
+            strip
+                .tabs
+                .iter()
+                .enumerate()
+                .find(|(index, tab)| *index != strip.active && tab.place.settings.is_some())
+                .map(|(index, _)| index)
+        };
+        match existing {
+            Some(index) => self.activate(index),
+            None => {
+                let opened = self
+                    .strip
+                    .borrow_mut()
+                    .open(Place::default(), MailTitle::default(), None);
+                let Some(index) = opened else {
+                    return false;
+                };
+                self.activate(index);
+                app.set_settings_return_view(app.get_active_view());
+                app.set_active_view("settings".into());
+            }
+        }
+        app.set_settings_tab(page);
+        self.capture(false);
+        self.changed();
+        true
     }
 
     fn reopen(&self) {
@@ -2646,35 +2689,27 @@ mod tests {
         assert_eq!(active(), 0, "the reopened tab is shown where it was");
         assert!(!ui.get_can_reopen());
 
-        // Settings belongs to the tab it was opened in, and goes back to
-        // that tab's place.
+        // Settings opens in a tab of its own beside the one it was opened
+        // from, which keeps its place, and is brought forward after that.
         app.set_settings_tab("Data".into());
         app.invoke_open_settings();
-        ui.invoke_select(id(1));
-        assert_eq!(
-            app.get_active_view(),
-            "mail",
-            "another tab shows its own place"
-        );
-        let settings_tab = rows.row_data(0).unwrap();
-        assert_eq!(settings_tab.workspace, "settings");
-        app.set_settings_tab("General".into());
-        ui.invoke_select(id(0));
+        assert_eq!(rows.row_count(), 4);
+        assert_eq!(active(), 1);
         assert_eq!(app.get_active_view(), "settings");
         assert_eq!(app.get_settings_tab(), "Data");
-        assert_eq!(app.get_settings_return_view(), "mail");
-        app.invoke_close_settings();
-        assert_eq!(app.get_active_view(), "mail");
-
-        // Settings opened from the calendar goes back to the calendar.
-        app.set_active_view("calendar".into());
-        app.invoke_open_settings();
-        ui.invoke_select(id(1));
+        assert_eq!(rows.row_data(1).unwrap().workspace, "settings");
         ui.invoke_select(id(0));
+        assert_eq!(app.get_active_view(), "mail");
+        app.set_settings_tab("Accounts".into());
+        app.invoke_open_settings();
+        assert_eq!(rows.row_count(), 4, "the Settings tab is reused");
+        assert_eq!(active(), 1);
         assert_eq!(app.get_active_view(), "settings");
-        app.invoke_close_settings();
-        assert_eq!(app.get_active_view(), "calendar");
-        app.set_active_view("mail".into());
+        assert_eq!(app.get_settings_tab(), "Accounts", "on the page asked for");
+        ui.invoke_close(id(1));
+        assert_eq!(rows.row_count(), 3);
+        ui.invoke_select(id(0));
+        assert_eq!(app.get_active_view(), "mail");
 
         // A calendar tab stays a calendar tab.
         app.set_active_view("calendar".into());
