@@ -1091,6 +1091,15 @@ type ServerFound = std::collections::VecDeque<(String, Vec<i64>)>;
 /// How many searches' server results [`Core`] keeps.
 const SERVER_FOUND_SEARCHES: usize = 8;
 
+/// A file of a conversation, with the message it came in.
+#[derive(Debug, Clone)]
+pub struct ThreadAttachment {
+    pub attachment: AttachmentMeta,
+    pub message_id: i64,
+    pub sender: Option<String>,
+    pub date_ms: Option<i64>,
+}
+
 impl Core {
     #[cfg(desktop)]
     pub async fn start(paths: Paths) -> Result<Core> {
@@ -8117,6 +8126,64 @@ impl Core {
             }
         }
         Ok(None)
+    }
+
+    /// The files of the conversation an attachment belongs to, oldest message
+    /// first, each with the message it came in. An image a reply quotes
+    /// again (the same Content-ID) is listed once, where it first came.
+    pub async fn thread_attachments(&self, attachment_id: i64) -> Result<Vec<ThreadAttachment>> {
+        self.db
+            .read(move |conn| {
+                let mut stmt = conn.prepare(
+                    "SELECT a.id, a.filename, a.mime_type, a.size, a.is_inline, a.content_id,
+                            m.id, COALESCE(NULLIF(m.from_name, ''), m.from_addr),
+                            COALESCE(m.internal_date, m.date)
+                       FROM attachments a JOIN messages m ON m.id = a.message_id
+                      WHERE m.thread_id = (SELECT m1.thread_id FROM attachments a1
+                                             JOIN messages m1 ON m1.id = a1.message_id
+                                            WHERE a1.id = ?1)
+                      ORDER BY COALESCE(m.internal_date, m.date), m.id, a.id",
+                )?;
+                let rows = stmt
+                    .query_map(rusqlite::params![attachment_id], |r| {
+                        Ok((
+                            AttachmentMeta {
+                                id: r.get(0)?,
+                                filename: r
+                                    .get::<_, Option<String>>(1)?
+                                    .map(|name| crate::mime::shown_attachment_name(&name)),
+                                mime_type: r.get(2)?,
+                                size: r.get(3)?,
+                                is_inline: r.get::<_, i64>(4)? != 0,
+                            },
+                            r.get::<_, Option<String>>(5)?,
+                            r.get::<_, i64>(6)?,
+                            r.get::<_, Option<String>>(7)?,
+                            r.get::<_, Option<i64>>(8)?,
+                        ))
+                    })?
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                let mut seen = std::collections::HashSet::new();
+                Ok(rows
+                    .into_iter()
+                    .filter(|(attachment, cid, ..)| {
+                        attachment.id == attachment_id
+                            || cid
+                                .as_deref()
+                                .filter(|cid| !cid.is_empty())
+                                .is_none_or(|cid| seen.insert(cid.to_owned()))
+                    })
+                    .map(
+                        |(attachment, _, message_id, sender, date)| ThreadAttachment {
+                            attachment,
+                            message_id,
+                            sender,
+                            date_ms: date,
+                        },
+                    )
+                    .collect())
+            })
+            .await
     }
 
     pub async fn get_attachment(&self, attachment_id: i64) -> Result<String> {

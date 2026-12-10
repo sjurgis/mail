@@ -363,6 +363,8 @@ struct Session {
     task: Option<tokio::task::AbortHandle>,
     document: Option<Arc<Vec<u8>>>,
     selected: Option<flectar_mail_core::models::AttachmentMeta>,
+    /// The conversation's files the preview steps through, in thread order.
+    sequence: Vec<flectar_mail_core::ThreadAttachment>,
 }
 impl Session {
     fn stop(&mut self) {
@@ -371,6 +373,40 @@ impl Session {
         }
         self.document = None;
         self.selected = None;
+        self.sequence.clear();
+    }
+}
+
+/// The files of a conversation a preview steps through: those it can show.
+fn previewable_files(
+    files: Vec<flectar_mail_core::ThreadAttachment>,
+    selected: i64,
+) -> Vec<flectar_mail_core::ThreadAttachment> {
+    files
+        .into_iter()
+        .filter(|file| {
+            file.attachment.id == selected
+                || (visible_attachment(&file.attachment)
+                    && previewable(&file_name(&file.attachment), &media_type(&file.attachment)))
+        })
+        .collect()
+}
+
+/// Where a file came from: "Ana · 12 Nov".
+fn origin(file: &flectar_mail_core::ThreadAttachment) -> String {
+    let date = file
+        .date_ms
+        .and_then(chrono::DateTime::from_timestamp_millis)
+        .map(|date| {
+            date.with_timezone(&chrono::Local)
+                .format("%-d %b %Y")
+                .to_string()
+        });
+    match (file.sender.as_deref().filter(|s| !s.is_empty()), date) {
+        (Some(sender), Some(date)) => format!("{sender} · {date}"),
+        (Some(sender), None) => sender.to_owned(),
+        (None, Some(date)) => date,
+        (None, None) => String::new(),
     }
 }
 impl Drop for Session {
@@ -390,6 +426,9 @@ fn close(ui: &MailAttachments<'_>, generation: &AtomicU64, session: &RefCell<Ses
     ui.set_pages(0);
     ui.set_sheets(Default::default());
     ui.set_is_image(false);
+    ui.set_count(0);
+    ui.set_position(0);
+    ui.set_origin("".into());
 }
 
 /// Attachments for a reader: the files of the message it shows, their
@@ -405,6 +444,7 @@ pub(crate) fn register(
         task: None,
         document: None,
         selected: None,
+        sequence: Vec::new(),
     }));
     let generation = Arc::new(AtomicU64::new(0));
     let host = reader.host();
@@ -613,16 +653,35 @@ pub(crate) fn register(
                 close(&ui, &generation, &session);
                 return;
             }
-            // The next or previous file of the message that can be previewed.
+            // The next or previous file of the conversation that can be
+            // previewed, or of the message when the conversation's aren't
+            // known.
             if action == "step" {
                 let Some(current) = session.borrow().selected.as_ref().map(|s| s.id) else {
                     return;
                 };
-                let rows = ui.get_rows();
-                let files = (0..rows.row_count())
-                    .filter_map(|index| rows.row_data(index))
-                    .filter_map(|row| Some((row.id.parse::<i64>().ok()?, row.previewable)))
-                    .collect::<Vec<_>>();
+                let (files, command) = {
+                    let session = session.borrow();
+                    if session.sequence.iter().any(|file| file.attachment.id == current) {
+                        (
+                            session
+                                .sequence
+                                .iter()
+                                .map(|file| (file.attachment.id, true))
+                                .collect::<Vec<_>>(),
+                            "preview-thread",
+                        )
+                    } else {
+                        let rows = ui.get_rows();
+                        (
+                            (0..rows.row_count())
+                                .filter_map(|index| rows.row_data(index))
+                                .filter_map(|row| Some((row.id.parse::<i64>().ok()?, row.previewable)))
+                                .collect::<Vec<_>>(),
+                            "preview",
+                        )
+                    }
+                };
                 let Some(at) = files.iter().position(|(id, _)| *id == current) else {
                     return;
                 };
@@ -643,7 +702,7 @@ pub(crate) fn register(
                         if let Some(reader) = host.upgrade() {
                             reader
                                 .global::<MailAttachments>()
-                                .invoke_command("preview".into(), id.into());
+                                .invoke_command(command.into(), id.into());
                         }
                     });
                 }
@@ -667,10 +726,19 @@ pub(crate) fn register(
             // A message-list chip offers the first file of a conversation
             // that may not be open, so its file comes from the list rows.
             let listed = matches!(action.as_str(), "preview-listed" | "download-listed");
+            let stepped = action == "preview-thread";
             let selected = if action == "page" || action == "download-current" {
                 session.borrow().selected.clone()
             } else {
                 value.parse::<i64>().ok().and_then(|id| {
+                    if stepped {
+                        return session
+                            .borrow()
+                            .sequence
+                            .iter()
+                            .find(|file| file.attachment.id == id)
+                            .map(|file| file.attachment.clone());
+                    }
                     if listed {
                         return state
                             .borrow()
@@ -705,7 +773,7 @@ pub(crate) fn register(
                 return;
             };
             let action = match action.as_str() {
-                "preview-listed" => "preview".into(),
+                "preview-listed" | "preview-thread" => "preview".into(),
                 "download-listed" => "download".into(),
                 _ => action,
             };
@@ -740,6 +808,28 @@ pub(crate) fn register(
                 "preview" | "download" | "download-current" | "page"
             ) {
                 return;
+            }
+            if action == "preview" {
+                // A file opened from the list or the reader steps through
+                // the files of its whole conversation.
+                if !stepped {
+                    let files = handle
+                        .block_on(core.thread_attachments(selected.id))
+                        .unwrap_or_default();
+                    session.borrow_mut().sequence = previewable_files(files, selected.id);
+                }
+                let session = session.borrow();
+                let at = session
+                    .sequence
+                    .iter()
+                    .position(|file| file.attachment.id == selected.id);
+                ui.set_count(if at.is_some() { session.sequence.len() as i32 } else { 0 });
+                ui.set_position(at.map_or(0, |at| at as i32 + 1));
+                ui.set_origin(
+                    at.map(|at| origin(&session.sequence[at]))
+                        .unwrap_or_default()
+                        .into(),
+                );
             }
             let revision = generation.fetch_add(1, Ordering::SeqCst) + 1;
             let data = session.borrow().document.clone();

@@ -84,7 +84,16 @@ export component AttachmentPreviewDialog inherits Rectangle {
                     header-row := HorizontalBox {
                         padding-left: max(StyleMetrics.layout-padding, header-clearance.leading);
                         padding-right: max(StyleMetrics.layout-padding, header-clearance.trailing);
-                        Text { text: MailAttachments.name; color: AppTheme.heading; font-size: TypeScale.title; overflow: elide; horizontal-stretch: 1; }
+                        VerticalLayout {
+                            horizontal-stretch: 1; alignment: center; spacing: 2px;
+                            Text { text: MailAttachments.name; color: AppTheme.heading; font-size: TypeScale.title; overflow: elide; }
+                            if MailAttachments.origin != "" || root.rows > 1 : Text {
+                                text: root.rows > 1
+                                    ? (MailAttachments.origin != "" ? @tr("{} of {} · {}", MailAttachments.position, root.rows, MailAttachments.origin) : @tr("{} of {}", MailAttachments.position, root.rows))
+                                    : MailAttachments.origin;
+                                color: AppTheme.secondary; font-size: TypeScale.caption; overflow: elide;
+                            }
+                        }
                         if root.rows > 1 : ToolbarIconButton { compact: root.compact; icon: @image-url("../icons/lucide/outline/chevron-left.svg"); icon-color: AppTheme.secondary; tooltip-text: @tr("Previous attachment"); interactive: !MailAttachments.busy; clicked => { root.step-attachment(-1); } }
                         if root.rows > 1 : ToolbarIconButton { compact: root.compact; icon: @image-url("../icons/lucide/outline/chevron-right.svg"); icon-color: AppTheme.secondary; tooltip-text: @tr("Next attachment"); interactive: !MailAttachments.busy; clicked => { root.step-attachment(1); } }
                         ToolbarIconButton { compact: root.compact; icon: @image-url("../icons/lucide/outline/download.svg"); icon-color: AppTheme.secondary; tooltip-text: @tr("Download"); interactive: !MailAttachments.busy; clicked => { MailAttachments.command("download-current", ""); } }
