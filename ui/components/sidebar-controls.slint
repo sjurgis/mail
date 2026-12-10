@@ -377,6 +377,8 @@ export component SidebarSectionHeader inherits SidebarRowSurface {
     callback check-mail();
     callback account-settings();
     callback sign-in();
+    // The account's sync progress was clicked, or picked from its menu.
+    callback sync-status();
 
     height: root.folder-row-style || root.detail == "" ? root.row-height : 7px + max(20px, header-label.preferred-height) + header-detail.height;
     idle-background: root.sidebar-background;
@@ -474,12 +476,15 @@ export component SidebarSectionHeader inherits SidebarRowSurface {
                 },
                 { id: "check-mail", title: @tr("Check for new mail"), group: 1, disabled: !root.can-check-mail },
                 { id: "account-settings", title: @tr("Account settings"), group: 1 },
+                { id: "sync-status", title: @tr("Sync status"), group: 1 },
             ];
             activated(id, index) => {
                 if id == "check-mail" {
                     root.check-mail();
                 } else if id == "account-settings" {
                     root.account-settings();
+                } else if id == "sync-status" {
+                    root.sync-status();
                 }
             }
         }
@@ -525,6 +530,15 @@ export component SidebarSectionHeader inherits SidebarRowSurface {
             root.status-from-keyboard = self.focus-visible;
             status-popup.show();
         }
+    }
+
+    // The line under the name tells how far sync has come; a click shows
+    // the details.
+    if root.detail != "" && root.interactive : TouchArea {
+        x: header-detail.x; y: header-detail.y;
+        width: min(header-detail.width, header-detail.preferred-width); height: header-detail.height;
+        mouse-cursor: pointer;
+        clicked => { root.sync-status(); }
     }
 
     status-popup := PopupWindow {

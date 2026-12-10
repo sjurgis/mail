@@ -54,6 +54,7 @@ mod sieve;
 pub mod signatures;
 pub mod smtp;
 pub mod sync;
+pub mod sync_status;
 mod transfer;
 pub mod translate;
 pub mod unsubscribe;

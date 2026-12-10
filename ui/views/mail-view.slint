@@ -402,6 +402,7 @@ export component MailView inherits FocusScope {
                     root.open-settings("Accounts");
                 }
                 account-settings(account-id) => { root.show-account-settings(account-id); }
+                show-sync-status => { root.open-settings("Status"); }
             }
 
             // The list and the message share what the sidebar leaves: side by
@@ -647,6 +648,7 @@ export component MailView inherits FocusScope {
                     root.open-settings("Accounts");
                 }
                 account-settings(account-id) => { root.show-account-settings(account-id); }
+                show-sync-status => { root.open-settings("Status"); }
             }
 
             compact-list-pane := MailListPane {
@@ -891,6 +893,7 @@ export component MailView inherits FocusScope {
                     root.folders-open = false;
                     root.open-settings("Accounts");
                 }
+                show-sync-status => { root.open-settings("Status"); }
                 account-settings(account-id) => {
                     root.folders-open = false;
                     root.show-account-settings(account-id);

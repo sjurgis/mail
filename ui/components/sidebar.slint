@@ -131,6 +131,7 @@ export component MailSidebar inherits CollapsibleWorkspaceSidebar {
     callback select-scope(string);
     callback compose;
     callback show-settings;
+    callback show-sync-status;
     callback manage-accounts;
     // An account heading's Account settings: Settings opens on that account.
     callback account-settings(int);
@@ -642,6 +643,7 @@ export component MailSidebar inherits CollapsibleWorkspaceSidebar {
                         check-mail => { root.sync-account(entry.mailbox.account_id); }
                         account-settings => { root.account-settings(entry.mailbox.account_id); }
                         sign-in => { root.sign-in-account(entry.mailbox.account_id); }
+                        sync-status => { root.show-sync-status(); }
                     }
 
                     if entry.kind == SidebarRowKind.folder: SidebarItem {

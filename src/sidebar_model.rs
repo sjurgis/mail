@@ -330,6 +330,13 @@ pub(super) fn refresh_sidebar_with_motion(state: &Rc<RefCell<InboxState>>, anima
         if let Some(status) = statuses.get(&mailbox.account_id) {
             mailbox.status = status.clone();
         }
+        if let Some(line) = state.sync_lines.get(&mailbox.account_id) {
+            mailbox.detail = if mailbox.detail.is_empty() {
+                line.as_str().into()
+            } else {
+                format!("{} · {line}", mailbox.detail).into()
+            };
+        }
     }
     let account_names = mailboxes
         .iter()

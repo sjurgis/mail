@@ -1499,6 +1499,11 @@ async fn run_actor(
                                     max_secs = max.as_secs(),
                                     "receive: waiting in IDLE for new mail",
                                 );
+                                crate::sync_status::note(
+                                    account_id,
+                                    "receive",
+                                    "Waiting for new mail (IDLE)",
+                                );
                                 match imap::idle_wait(s, &mut rx, max).await {
                                     Ok((again, imap::IdleOutcome::Timeout))
                                         if cycle_due.is_none_or(|due| {
@@ -2629,6 +2634,7 @@ async fn sync_folder(
     inbox_baseline: &mut Option<InboxBaseline>,
 ) -> Result<bool> {
     let account_id = config.id;
+    crate::sync_status::note(account_id, "receive", format!("Checking {}", folder.path));
     let selected = imap::select(session, &folder.path).await?;
     let is_inbox = folder.role.as_deref() == Some(roles::INBOX);
     // A report from before the server renumbered the folder describes other
@@ -2998,6 +3004,11 @@ async fn run_history_backfill(
                 if folder.backfill_cursor.is_some() && folder.backfill_done {
                     continue;
                 }
+                crate::sync_status::note(
+                    folder.account_id,
+                    "history",
+                    format!("Backfilling {}", folder.path),
+                );
                 if session.is_none() {
                     match connect_in_background(&ctx, &config).await {
                         Ok(s) => session = Some(s),
@@ -4673,6 +4684,11 @@ async fn drain_missing_bodies(
             if exhausted.contains(&folder.id) {
                 continue;
             }
+            crate::sync_status::note(
+                folder.account_id,
+                "bodies",
+                format!("Downloading message bodies in {}", folder.path),
+            );
             let fid = folder.id;
             let cursor = cursors.get(&fid).copied();
             let missing = ctx

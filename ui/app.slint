@@ -9,6 +9,7 @@ export { ReaderWindow } from "reader-window.slint";
 export { ZoomApi } from "components/zoom-controls.slint";
 export { ReadReceipts, ReturnedReceipt } from "read-receipts.slint";
 export { FolderRoles, FolderRoleRow } from "folder-roles.slint";
+export { SyncStatusUi, SyncAccountView, SyncFolderView } from "components/sync-status.slint";
 export { MessageSource } from "message-source.slint";
 export { FolderVisibility, FolderShownRow } from "folder-visibility.slint";
 export { Translation, TranslationLanguage } from "translation.slint";
@@ -2236,6 +2237,14 @@ export component AppWindow inherits Window {
         }
         Menu {
             title: @tr("Menu bar" => "View");
+            MenuItem {
+                title: @tr("Sync Status");
+                enabled: !ComposerUi.modal;
+                activated => {
+                    root.settings_tab = "Status";
+                    root.open-settings();
+                }
+            }
             MenuItem {
                 title: @tr("Zoom In");
                 shortcut: Shortcuts.zoom-in-alternate;

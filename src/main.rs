@@ -10,6 +10,7 @@ mod app_icon;
 mod account_removal_tests;
 mod app_runtime;
 mod attachment_controller;
+mod sync_status;
 mod attachment_reminder;
 mod auto_replies;
 #[cfg(desktop)]
@@ -753,6 +754,8 @@ struct InboxState {
     mailboxes: Vec<MailboxEntry>,
     unified_mailboxes: Vec<MailboxEntry>,
     sidebar_badges: SidebarBadges,
+    /// Each account's sync progress for its sidebar heading ("Syncing 42%").
+    sync_lines: HashMap<i32, String>,
     /// Unread mail only on the server of the scope it was counted for.
     server_only: Option<(Scope, u32)>,
     /// The searches the sidebar keeps, with their unread mail.
@@ -1426,6 +1429,7 @@ impl InboxState {
             mailboxes: Vec::new(),
             unified_mailboxes: Vec::new(),
             sidebar_badges: SidebarBadges::default(),
+            sync_lines: HashMap::new(),
             server_only: None,
             saved_searches: Vec::new(),
             server_search: Default::default(),
@@ -2503,6 +2507,7 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
     });
     mail_work::register(&app, &state, &runtime);
     move_picker::register(&app, &state, &runtime);
+    sync_status::register(&app, &state, &runtime);
     files_controller::register(
         &app,
         &state,

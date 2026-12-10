@@ -1,0 +1,137 @@
+// The Sync status page: what mail sync has stored, what is left, how fast it
+// goes, and what went wrong, per account and folder. src/sync_status.rs
+// fills it about once a second while it shows.
+import { ScrollView } from "std-widgets.slint";
+import { AppTheme, LayoutMetrics } from "../design-system.slint";
+import { TypeScale } from "../typography.slint";
+
+export struct SyncFolderView {
+    name: string,
+    // "Not synced", "Backfilling", "Up to date"…
+    state: string,
+    server: string,
+    headers: string,
+    bodies: string,
+    remaining: string,
+    // 0 to 1; negative when the server's count isn't known.
+    progress: float,
+    uidvalidity: string,
+    uid: string,
+    synced: bool,
+}
+
+export struct SyncAccountView {
+    id: int,
+    email: string,
+    connection: string,
+    reason: string,
+    activity: string,
+    last-check: string,
+    history: string,
+    summary: string,
+    progress: float,
+    rate: string,
+    eta: string,
+    storage: string,
+    folders: [SyncFolderView],
+    errors: [string],
+}
+
+export global SyncStatusUi {
+    in property <[SyncAccountView]> accounts;
+    in property <string> updated;
+    // The page shows, so it refreshes.
+    in-out property <bool> shown;
+}
+
+component Cell inherits Text {
+    in property <bool> head;
+    color: self.head ? AppTheme.secondary : AppTheme.body;
+    font-size: TypeScale.caption;
+    font-weight: self.head ? 600 : 400;
+    overflow: elide;
+    vertical-alignment: center;
+}
+
+component Bar inherits Rectangle {
+    in property <float> value;
+    height: 6px;
+    border-radius: 3px;
+    background: AppTheme.border-subtle;
+    Rectangle {
+        x: 0px; height: parent.height; border-radius: parent.border-radius;
+        width: parent.width * clamp(root.value, 0, 1);
+        background: root.value >= 1 ? AppTheme.secondary : AppTheme.accent;
+        visible: root.value >= 0;
+    }
+}
+
+export component SyncStatusPage inherits Rectangle {
+    in property <bool> compact;
+    init => { SyncStatusUi.shown = true; }
+    scroll := ScrollView {
+        width: parent.width; height: parent.height;
+        content-width: self.visible-width;
+        content-height: page.preferred-height;
+        page := VerticalLayout {
+            x: root.compact ? 16px : max(24px, (scroll.visible-width - 1000px) / 2);
+            width: root.compact ? scroll.visible-width - 32px : min(1000px, scroll.visible-width - 48px);
+            padding-top: root.compact ? LayoutMetrics.compact-header-height + 16px : 28px;
+            padding-bottom: 32px;
+            spacing: 14px;
+            Text { text: @tr("Sync status"); color: AppTheme.heading; font-size: TypeScale.title; font-weight: 600; }
+            Text {
+                text: @tr("What each account has downloaded to this device and what is left. Server counts come from the server's last report; speed is measured over the last 30 seconds.") + (SyncStatusUi.updated != "" ? " " + SyncStatusUi.updated : "");
+                color: AppTheme.secondary; font-size: TypeScale.secondary; wrap: word-wrap;
+            }
+            for account in SyncStatusUi.accounts : Rectangle {
+                background: AppTheme.surface;
+                border-radius: LayoutMetrics.corner-radius;
+                border-width: LayoutMetrics.divider-width;
+                border-color: AppTheme.border-subtle;
+                height: card.preferred-height;
+                card := VerticalLayout {
+                    padding: 16px; spacing: 6px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: account.email; color: AppTheme.heading; font-size: TypeScale.body; font-weight: 600; overflow: elide; horizontal-stretch: 1; }
+                        Text { text: account.connection; color: account.reason != "" ? AppTheme.destructive : AppTheme.secondary; font-size: TypeScale.caption; vertical-alignment: center; }
+                    }
+                    if account.reason != "" : Text { text: account.reason; color: AppTheme.destructive; font-size: TypeScale.caption; wrap: word-wrap; }
+                    Text { text: account.activity; color: AppTheme.body; font-size: TypeScale.caption; wrap: word-wrap; }
+                    Text { text: account.last-check + " · " + account.history; color: AppTheme.secondary; font-size: TypeScale.caption; wrap: word-wrap; }
+                    Bar { value: account.progress; }
+                    Text { text: account.summary; color: AppTheme.body; font-size: TypeScale.caption; wrap: word-wrap; }
+                    Text { text: account.rate + " · " + account.eta + " · " + account.storage; color: AppTheme.secondary; font-size: TypeScale.caption; wrap: word-wrap; }
+                    Rectangle { height: 4px; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Cell { head: true; text: @tr("Folder"); horizontal-stretch: 3; min-width: 60px; }
+                        Cell { head: true; text: @tr("State"); horizontal-stretch: 2; min-width: 40px; }
+                        Cell { head: true; text: @tr("Server"); horizontal-stretch: 1; min-width: 40px; horizontal-alignment: right; }
+                        Cell { head: true; text: @tr("Headers"); horizontal-stretch: 1; min-width: 40px; horizontal-alignment: right; }
+                        Cell { head: true; text: @tr("Bodies"); horizontal-stretch: 1; min-width: 40px; horizontal-alignment: right; }
+                        Cell { head: true; text: @tr("Left"); horizontal-stretch: 1; min-width: 40px; horizontal-alignment: right; }
+                        Cell { head: true; text: ""; horizontal-stretch: 1; min-width: 40px; }
+                        if !root.compact : Cell { head: true; text: @tr("UIDVALIDITY"); horizontal-stretch: 1; min-width: 60px; horizontal-alignment: right; }
+                        if !root.compact : Cell { head: true; text: @tr("Synced UID"); horizontal-stretch: 2; min-width: 60px; horizontal-alignment: right; }
+                    }
+                    for folder in account.folders : HorizontalLayout {
+                        spacing: 8px; height: 20px;
+                        Cell { text: folder.name; horizontal-stretch: 3; min-width: 60px; color: folder.synced ? AppTheme.body : AppTheme.secondary; }
+                        Cell { text: folder.state; horizontal-stretch: 2; min-width: 40px; color: AppTheme.secondary; }
+                        Cell { text: folder.server; horizontal-stretch: 1; min-width: 40px; horizontal-alignment: right; }
+                        Cell { text: folder.headers; horizontal-stretch: 1; min-width: 40px; horizontal-alignment: right; }
+                        Cell { text: folder.bodies; horizontal-stretch: 1; min-width: 40px; horizontal-alignment: right; }
+                        Cell { text: folder.remaining; horizontal-stretch: 1; min-width: 40px; horizontal-alignment: right; }
+                        Rectangle { horizontal-stretch: 1; min-width: 40px; Bar { y: (parent.height - self.height) / 2; width: parent.width; value: folder.progress; } }
+                        if !root.compact : Cell { text: folder.uidvalidity; horizontal-stretch: 1; min-width: 60px; horizontal-alignment: right; }
+                        if !root.compact : Cell { text: folder.uid; horizontal-stretch: 2; min-width: 60px; horizontal-alignment: right; }
+                    }
+                    if account.errors.length > 0 : Text { text: @tr("Recent errors and retries"); color: AppTheme.secondary; font-size: TypeScale.caption; font-weight: 600; }
+                    for error in account.errors : Text { text: error; color: AppTheme.body; font-size: TypeScale.caption; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+}
