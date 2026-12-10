@@ -919,18 +919,37 @@ async fn fetch_attachment_bytes(
     // folder syncs (COPYUID isn't read), and a folder that never syncs never
     // learns it. Find the message there by Message-ID, as queued actions do,
     // and keep the UID for next time.
-    let uid = match message.uid {
+    // The UID kept for it is checked against the Message-ID too: a stale
+    // one (the message moved, or another sync reused it) would read the same
+    // part of another message, such as another photo in the thread.
+    let found = match message.message_id.as_deref() {
+        Some(id) if !id.is_empty() => crate::queue::uid_by_message_id(session, Some(id))
+            .await
+            .ok()
+            .flatten()
+            .map(i64::from),
+        _ => None,
+    };
+    let stale = message.uid.is_some() && found.is_some() && found != message.uid;
+    if stale {
+        tracing::warn!(
+            message_id,
+            folder_id,
+            "attachment's message has another UID now; reading that one"
+        );
+    }
+    let uid = match message.uid.filter(|_| !stale) {
         Some(uid) => uid,
         None => {
-            let uid = crate::queue::uid_by_message_id(session, message.message_id.as_deref())
-                .await?
-                .ok_or_else(|| CoreError::NotFound("remote attachment location".into()))?
-                as i64;
+            let uid =
+                found.ok_or_else(|| CoreError::NotFound("remote attachment location".into()))?;
             let current = ctx
                 .db
                 .read(move |conn| repo::messages::get_row(conn, message_id))
                 .await?;
-            if current.is_some_and(|row| row.folder_id == Some(folder_id) && row.uid.is_none()) {
+            if current.is_some_and(|row| {
+                row.folder_id == Some(folder_id) && (row.uid.is_none() || row.uid == message.uid)
+            }) {
                 // Another row holding this UID (a copy synced meanwhile)
                 // keeps it; this read still goes ahead.
                 let _ = ctx
@@ -943,7 +962,9 @@ async fn fetch_attachment_bytes(
             uid
         }
     };
-    if message.uid.is_some() && !remote_location_is_current(ctx, message_id, folder_id, uid).await?
+    if message.uid.is_some()
+        && !stale
+        && !remote_location_is_current(ctx, message_id, folder_id, uid).await?
     {
         return Err(CoreError::NotFound(
             "remote attachment location changed while fetching".into(),

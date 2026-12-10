@@ -8101,15 +8101,11 @@ impl Core {
             .db
             .read(move |conn| {
                 let mut stmt = conn.prepare(
-                    "SELECT a2.file_path FROM attachments a1
-                       JOIN messages m1 ON m1.id = a1.message_id
-                       JOIN attachments a2 ON a2.id = a1.id
-                         OR (a2.filename = a1.filename AND a2.size = a1.size)
-                       JOIN messages m2 ON m2.id = a2.message_id
-                      WHERE a1.id = ?1 AND a2.file_path IS NOT NULL
-                        AND (a2.id = a1.id OR m2.thread_id = m1.thread_id)
-                      ORDER BY a2.id = a1.id DESC
-                      LIMIT 4",
+                    // Only this attachment's own copy: files that share a
+                    // name and size (a reply quoting a photo, two photos
+                    // the same size) are not the same file.
+                    "SELECT file_path FROM attachments
+                      WHERE id = ?1 AND file_path IS NOT NULL",
                 )?;
                 let rows = stmt
                     .query_map(rusqlite::params![attachment_id], |r| r.get::<_, String>(0))?
