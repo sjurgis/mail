@@ -774,5 +774,11 @@ export global MailAttachments {
     // Every page of a PDF, blank until rendered, for continuous scrolling.
     in-out property <[image]> sheets;
     in-out property <int> revision: 0;
+    // The files the preview steps through: every file of the conversation
+    // that can be previewed, which one this is (from 1), and the message it
+    // came in ("Ana · 12 Nov").
+    in-out property <int> count: 0;
+    in-out property <int> position: 0;
+    in-out property <string> origin;
     callback command(string, string);
 }

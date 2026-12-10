@@ -11,33 +11,43 @@ export component AttachmentPreviewDialog inherits Rectangle {
     visible: MailAttachments.open;
     background: AppTheme.scrim; z: 2000;
     accessible-role: groupbox; accessible-label: MailAttachments.name;
-    changed visible => { if root.visible { keys.focus(); } }
+    changed visible => { if root.visible { keys.focus(); } root.disarm(); }
     // A click on the backdrop, outside the panel, closes the preview.
     TouchArea { clicked => { MailAttachments.command("close", ""); } }
-    private property <int> rows: MailAttachments.rows.length;
+    private property <int> rows: MailAttachments.count;
     private property <length> overscroll: 0px;
-    private property <length> step-threshold: 220px;
-    private property <bool> stepped: false;
-    // Scrolling past a file's end (negative) or start (positive): enough of
-    // it, a trackpad's momentum included, moves to the next or previous file.
+    private property <length> step-threshold: 150px;
+    // Scrolling steps to another file only once the scrolling that came
+    // before has stopped: a trackpad's momentum, from the message list or
+    // from the step just taken, never carries on into another file.
+    private property <bool> armed: false;
+    function disarm() {
+        root.armed = false;
+        root.overscroll = 0px;
+        quiet.restart();
+    }
+    // Scrolling the file itself (no amount left over) or past its end
+    // (negative) or start (positive). Enough past it moves to the next or
+    // previous file.
     function add-overscroll(delta: length) {
-        if root.rows < 2 || root.stepped || MailAttachments.busy || delta == 0px { return; }
+        if !root.armed { quiet.restart(); return; }
+        overscroll-idle.restart();
+        if delta == 0px { root.overscroll = 0px; return; }
+        if root.rows < 2 || MailAttachments.busy { return; }
         if root.overscroll != 0px && (delta > 0px) != (root.overscroll > 0px) { root.overscroll = 0px; }
         root.overscroll += delta;
-        overscroll-idle.restart();
         if root.overscroll <= -root.step-threshold { root.step-attachment(1); }
         else if root.overscroll >= root.step-threshold { root.step-attachment(-1); }
     }
     function step-attachment(direction: int) {
-        root.overscroll = 0px;
-        root.stepped = true;
-        step-cooldown.restart();
+        root.disarm();
         MailAttachments.command("step", "" + direction);
         keys.focus();
     }
-    // A flick's momentum doesn't carry on into the file after next.
-    step-cooldown := Timer { interval: 700ms; running: false; triggered => { self.stop(); root.stepped = false; root.overscroll = 0px; } }
+    quiet := Timer { interval: 200ms; running: false; triggered => { self.stop(); root.armed = true; root.overscroll = 0px; } }
     overscroll-idle := Timer { interval: 400ms; running: false; triggered => { self.stop(); root.overscroll = 0px; } }
+    private property <int> shown-revision: MailAttachments.revision;
+    changed shown-revision => { root.disarm(); }
     // The desktop panel stays below integrated window controls.
     private property <length> controls-inset: WindowChrome.controls-visible && !root.compact ? WindowChrome.band-height : 0px;
     panel := Rectangle {

@@ -190,9 +190,12 @@ export component DocumentPreview inherits Rectangle {
                 scroll-event(event) => {
                     let wanted-y = canvas.content-y + event.delta-y;
                     let y = clamp(wanted-y, min(0px, canvas.visible-height - canvas.content-height), 0px);
+                    let wanted-x = canvas.content-x + event.delta-x;
+                    let x = clamp(wanted-x, min(0px, canvas.visible-width - canvas.content-width), 0px);
                     canvas.content-y = y;
-                    canvas.content-x = clamp(canvas.content-x + event.delta-x, min(0px, canvas.visible-width - canvas.content-width), 0px);
-                    if wanted-y != y { root.overscrolled(wanted-y - y); }
+                    canvas.content-x = x;
+                    // What the main direction of the scroll had left over.
+                    root.overscrolled(abs(event.delta-y) >= abs(event.delta-x) ? wanted-y - y : wanted-x - x);
                     return accept;
                 }
             }
@@ -230,7 +233,7 @@ export component TextPreview inherits Rectangle {
             let wanted-y = scroll.content-y + event.delta-y;
             let y = clamp(wanted-y, min(0px, scroll.visible-height - scroll.content-height), 0px);
             scroll.content-y = y;
-            if wanted-y != y { root.overscrolled(wanted-y - y); }
+            root.overscrolled(abs(event.delta-y) >= abs(event.delta-x) ? wanted-y - y : event.delta-x);
             return accept;
         }
     }
